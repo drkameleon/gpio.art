@@ -22,7 +22,6 @@ define :dial is :inputPin [
         \number: one
         \other: other
         \due: null
-        \name: board\newName
         \asked: #[]
         \buffer: board\gpiod\edgeEventBufferNew 16
 

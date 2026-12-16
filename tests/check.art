@@ -257,6 +257,25 @@ watchFor 120
 check "held: & the long one" seen = ['down 'short 'long]
 put 4 1
 
+; (nobody's listening anymore: so, there's nothing to watch)
+alone: button.chip: chip 12!
+put 12 1
+loop @[knob other knob2 door] 'one -> one\close
+seen: []
+on.once alone\pressed [ 'seen ++ 'once ]
+put 12 0
+put 12 1
+watch
+check "on.once: after that, `watch` ends" seen = ['once]
+on alone\pressed []
+off alone\pressed
+on alone\held 50 []
+off alone\held 50
+watch
+check "off: there's nothing to watch" true
+knob: button.chip: chip 4!
+on knob\pressed [ 'seen ++ 'down ]
+
 ; (one that isn't ours)
 hello: event 'hello
 on hello [ 'seen ++ 'hello ]

@@ -26,12 +26,16 @@ jobs:
   Test:
     name: "Every word & example"
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
+      # (`event.unique` & `listening?` are only in master, for now: once
+      # 0.11.1 is out, `do` & `src` can go - & we'll get the latest one)
       - name: "Setup Arturo"
         uses: arturo-lang/setup-arturo@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          do: compile
+          src: master
 
       - name: "Checkout"
         uses: actions/checkout@v6
@@ -61,16 +65,20 @@ jobs:
   Missing:
     name: "No libgpiod · ${{ matrix.package }}"
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         package: ['none', 'libgpiod2']
     steps:
+      # (`event.unique` & `listening?` are only in master, for now: once
+      # 0.11.1 is out, `do` & `src` can go - & we'll get the latest one)
       - name: "Setup Arturo"
         uses: arturo-lang/setup-arturo@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          do: compile
+          src: master
 
       - name: "Checkout"
         uses: actions/checkout@v6
