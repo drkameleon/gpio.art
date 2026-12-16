@@ -1,0 +1,87 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/types/button.art
+;===============================================
+
+; A button: pressed - or not
+
+import ./"pin.art"
+
+define :button is :inputPin [
+    init: method [board number path pull bounce][
+        \holds: []                              ; (what to do when it's held: how long & what)
+        \coming: []                             ; ...& those whose time hasn't come yet: when & what
+        ; (pulled up: it's low when it's pressed)
+        super board number path pull = 'pullUp pull bounce
+    ]
+
+    kind: method [][ "button" ]
+    state: method [][ (\active?)? -> "pressed" -> "released" ]
+
+    pressed?: method [][
+        ;; description: « is it pressed, right now?
+        ;; returns: :logical
+        \active?
+    ]
+
+    pressed: method [action :block][
+        ;; description: « run given block, whenever it's pressed
+        \goingUp: \goingUp ++ @[action]
+    ]
+
+    released: method [action :block][
+        ;; description: « run given block, whenever it's released
+        \goingDown: \goingDown ++ @[action]
+    ]
+
+    held: method [action :block][
+        ;; description: « run given block, whenever it's been pressed for a while
+        ;; options: [
+        ;;      for: :integer :quantity « for how long, in milliseconds - or e.g. 3`s (default: one second)
+        ;; ]
+        time: \board\span (attr 'for) ?? 1000
+        \holds: \holds ++ @[@[time action]]
+    ]
+
+    ;-----------------------------------
+    ; Private
+    ;-----------------------------------
+
+    listening?: method [][
+        or? super not? empty? \holds
+    ]
+
+    wentUp: method [][
+        \coming: map \holds 'one -> @[one\0 + \board\now, one\1]
+        \schedule
+        \goingUp
+    ]
+
+    wentDown: method [][
+        \coming: []
+        \schedule
+        \goingDown
+    ]
+
+    schedule: method [][
+        \due: (empty? \coming)? -> null -> min map \coming 'one -> one\0
+    ]
+
+    news: method [][
+        actions: super
+        if \due? [
+            time: \board\now
+            'actions ++ map select \coming 'one -> time >= one\0 'one -> one\1
+            \coming: select \coming 'one -> time < one\0
+            \schedule
+        ]
+        actions
+    ]
+]
