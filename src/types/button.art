@@ -16,8 +16,9 @@ import ./"pin.art"
 
 define :button is :inputPin [
     init: method [board number chip pull bounce][
-        \holds: []                              ; (what to do when it's held: how long & what)
-        \coming: []                             ; ...& those whose time hasn't come yet: when & what
+        \holds: []                              ; (how long it may be held, for somebody to care: in ms)
+        \coming: []                             ; (...& those that may still come, while it's pressed)
+        \since: 0                               ; (when it was pressed)
         ; (pulled up: it's low when it's pressed)
         super board number chip pull = 'pullUp pull bounce
     ]
@@ -31,57 +32,56 @@ define :button is :inputPin [
         \active?
     ]
 
-    pressed: method [action :block][
-        ;; description: « run given block, whenever it's pressed
-        \goingUp: \goingUp ++ @[action]
+    pressed: method [][
+        ;; description: « the event for when it's pressed
+        ;; returns: :event
+        \eventFor "up"
     ]
 
-    released: method [action :block][
-        ;; description: « run given block, whenever it's released
-        \goingDown: \goingDown ++ @[action]
+    released: method [][
+        ;; description: « the event for when it's released
+        ;; returns: :event
+        \eventFor "down"
     ]
 
-    held: method [action :block][
-        ;; description: « run given block, whenever it's been pressed for a while
-        ;; options: [
-        ;;      for: :integer :quantity « for how long, in milliseconds - or e.g. 3`s (default: one second)
-        ;; ]
-        time: \board\span (attr 'for) ?? 1000
-        \holds: \holds ++ @[@[time action]]
+    held: method [time :integer :quantity][
+        ;; description: « the event for when it's been pressed for given time (in milliseconds - or e.g. 2`s)
+        ;; returns: :event
+        long: \board\span time
+        \holds: unique \holds ++ long
+        \eventFor ~"held:|long|"
     ]
 
     ;-----------------------------------
     ; Private
     ;-----------------------------------
 
-    listening?: method [][
-        or? super not? empty? \holds
-    ]
-
     wentUp: method [][
-        \coming: map \holds 'one -> @[one\0 + \board\now, one\1]
+        \since: \board\now
+        \coming: \holds
         \schedule
-        \goingUp
+        super
     ]
 
     wentDown: method [][
         \coming: []
         \schedule
-        \goingDown
+        \eventsFor "down"
     ]
 
     schedule: method [][
-        \due: (empty? \coming)? -> null -> min map \coming 'one -> one\0
+        \due: (empty? \coming)? -> null -> \since + min \coming
     ]
 
     news: method [][
-        actions: super
+        found: super
         if \due? [
-            time: \board\now
-            'actions ++ map select \coming 'one -> time >= one\0 'one -> one\1
-            \coming: select \coming 'one -> time < one\0
+            passed: \board\now - \since
+            'found ++ flatten.once map sort select \coming 'long -> long =< passed
+                                       'long -> \eventsFor ~"held:|long|"
+            \coming: select \coming 'long -> long > passed
             \schedule
         ]
-        actions
+        found
     ]
 ]

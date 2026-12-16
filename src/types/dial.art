@@ -22,9 +22,9 @@ define :dial is :inputPin [
         \number: one
         \other: other
         \due: null
-        \goingUp: []                            ; (turned clockwise: what to do)
-        \goingDown: []                          ; (...& counterclockwise)
-        \events: board\gpiod\edgeEventBufferNew 16
+        \name: board\newName
+        \asked: #[]
+        \buffer: board\gpiod\edgeEventBufferNew 16
 
         ; (both of them together: so, we get to know what came first)
         \line: board\request @[one other] chip #[
@@ -42,14 +42,16 @@ define :dial is :inputPin [
         ~"<dial |\number| & |\other|: |state|>"
     ]
 
-    clockwise: method [action :block][
-        ;; description: « run given block, at every step clockwise
-        \goingUp: \goingUp ++ @[action]
+    clockwise: method [][
+        ;; description: « the event for a step clockwise
+        ;; returns: :event
+        \eventFor "up"
     ]
 
-    counterclockwise: method [action :block][
-        ;; description: « run given block, at every step counterclockwise
-        \goingDown: \goingDown ++ @[action]
+    counterclockwise: method [][
+        ;; description: « the event for a step counterclockwise
+        ;; returns: :event
+        \eventFor "down"
     ]
 
     ;-----------------------------------
@@ -57,7 +59,7 @@ define :dial is :inputPin [
     ;-----------------------------------
 
     news: method [][
-        flatten.once map \board\happened \opened \events 'event -> \step event\0 event\1
+        flatten.once map \fresh 'one -> \step one\0 one\1
     ]
 
     ; turned clockwise, it always goes through these, in this order
@@ -76,8 +78,8 @@ define :dial is :inputPin [
         total: \moved
         \moved: 0
         when [
-            total > 1     -> \goingUp
-            total < neg 1 -> \goingDown
+            total > 1     -> \wentUp
+            total < neg 1 -> \wentDown
             any           -> []
         ]
     ]
