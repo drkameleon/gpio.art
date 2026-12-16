@@ -19,6 +19,7 @@
    - [Nothing connected yet?](#nothing-connected-yet)
    - [Lights](#lights)
    - [Buttons](#buttons)
+   - [Events](#events)
    - [Watching](#watching)
    - [Dimming things](#dimming-things)
    - [Moving things](#moving-things)
@@ -59,7 +60,7 @@ import 'gpio!
 light: led 17!
 knob: button 27!
 
-knob\pressed -> light\toggle
+on knob\pressed -> light\toggle
 watch
 ```
 
@@ -121,12 +122,37 @@ knob: button 27!
 
 if knob\pressed? -> print "it's pressed, right now"
 
-knob\pressed -> print "hello!"
-knob\released -> print "bye!"
-knob\held.for: 2`s -> print "still there?"
+on knob\pressed -> print "hello!"
+on knob\released -> print "bye!"
+on knob\held 2`s -> print "still there?"
 
 watch
 ```
+
+#### Events
+
+`knob\pressed`, `knob\released` & co. are Arturo's own events: so, whatever you can do with any event, you can do with these.
+
+```arturo
+on knob\pressed -> light\toggle         ; every time
+on.once knob\pressed -> print "hi!"     ; just the first time
+on knob\held 1`s -> print "1 second"    ; as many of them as you like
+on knob\held 5`s -> print "5 seconds!"
+
+off knob\pressed                        ; that's enough: nothing will happen anymore
+```
+
+| Event | When |
+|---|---|
+| `knob\pressed` | a [button](#button) is pressed |
+| `knob\released` | ...& released |
+| `` knob\held 2`s `` | ...or it's been pressed for that long |
+| `volume\clockwise` | a [dial](#dial) is turned, one step clockwise |
+| `volume\counterclockwise` | ...or counterclockwise |
+| `door\rises` | a [pin](#pin) goes from low to high |
+| `door\falls` | ...or from high to low |
+
+They're handled one at a time, in the order they happened: if a handler takes a while, the next one waits for its turn. And if there's an error in one of them, you'll see it - but the rest goes on.
 
 #### Watching
 
@@ -139,11 +165,17 @@ Saying *what* to do when a button is pressed - or telling a light to `blink` - r
 light\blink.times: 3 200        ; 200 ms on, 200 ms off
 watch                           ; ...& once that's over, we go on
 
-knob\pressed -> stop
+on knob\pressed -> stop
 watch                           ; "press any key to continue"
 ```
 
 And for a limited time: `watchFor 10`s`.
+
+Any other event works too, while we `watch` - e.g. a task that's done, or somebody hitting Ctrl-C:
+
+```arturo
+on CtrlC -> wheel\halt          ; don't leave it running!
+```
 
 Nothing gets lost in the meantime: if somebody presses a button while your program is busy with something else, Linux remembers (the last few times) - and you'll find out, as soon as you `watch`.
 
@@ -207,8 +239,8 @@ One of those knobs that turn & turn (a "rotary encoder"):
 volume: 5
 
 knob: dial 5 6!
-knob\clockwise [ volume: volume + 1 ]
-knob\counterclockwise [ volume: volume - 1 ]
+on knob\clockwise [ volume: volume + 1 ]
+on knob\counterclockwise [ volume: volume - 1 ]
 watch
 ```
 
@@ -232,8 +264,8 @@ relay\high
 relay\low
 
 door: pin.up 6!
-door\rises -> print "open!"
-door\falls -> print "closed!"
+on door\rises -> print "open!"
+on door\falls -> print "closed!"
 watch
 ```
 
@@ -242,7 +274,7 @@ watch
 Pins are yours until your program ends - or until you `close` them.
 
 > [!IMPORTANT]
-> On a Raspberry Pi, pins *stay* the way you left them, even when your program is over: a light that was on, is still on. With things that shouldn't be - a motor, a heater - turn them off before you go.
+> On a Raspberry Pi, pins *stay* the way you left them, even when your program is over: a light that was on, is still on. With things that shouldn't be - a motor, a heater - turn them off before you go - even if it's with Ctrl-C: `on CtrlC -> wheel\halt`.
 
 #### libgpiod, as it is
 
@@ -394,9 +426,9 @@ A button between given pin & ground.
 | And then | |
 |---|---|
 | `knob\pressed?` | is it pressed, right now? |
-| `knob\pressed [...]` | run given block, whenever it's pressed |
-| `knob\released [...]` | run given block, whenever it's released |
-| `knob\held [...]` | run given block, whenever it's been pressed for a while<br>`` .for: 3`s `` - for how long (default: one second) |
+| `on knob\pressed [...]` | whenever it's pressed |
+| `on knob\released [...]` | whenever it's released |
+| `` on knob\held 2`s [...] `` | whenever it's been pressed for that long (in milliseconds - or e.g. `` 2`s ``) |
 | `knob\close` | let go of it |
 
 #### dial
@@ -414,7 +446,7 @@ A knob that turns, for as long as you like - on given pins (usually called CLK &
 
 | And then | |
 |---|---|
-| `knob\clockwise [...]`, `knob\counterclockwise [...]` | run given block, at every step (it's the other way round? Swap its pins!) |
+| `on knob\clockwise [...]`, `on knob\counterclockwise [...]` | at every step (it's the other way round? Swap its pins!) |
 | `knob\close` | let go of it |
 
 #### sonar
@@ -455,13 +487,13 @@ Given pin, as it is - for anything else.
 | And then | |
 |---|---|
 | `door\high?` | is it high? |
-| `door\rises [...]`, `door\falls [...]` | run given block, whenever it goes from low to high - or from high to low |
+| `on door\rises [...]`, `on door\falls [...]` | whenever it goes from low to high - or from high to low |
 | `relay\high`, `relay\low`, `relay\toggle` | set it (with `.output`) |
 | `door\close` | let go of it |
 
 #### watch
 
-Keep an eye on every pin, & do what there is to do - until there's a `stop`, or nothing left that could happen.
+Keep an eye on every pin, & emit their [events](#events) - until there's a `stop`, or nothing left that could happen.
 
 <pre>
 <b>watch</b>
