@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-     <i>GPIO pins for Arturo: LEDs, buttons, motors, servos,<br>sensors & more, on your Raspberry Pi!</i>
+     <i>Raspberry Pi GPIO for Arturo: LEDs, buttons,<br>motors, servos, sensors & more!</i>
      <br><br>
      <img src="https://img.shields.io/github/license/drkameleon/gpio.art?style=for-the-badge">
     <a href="https://github.com/arturo-lang/arturo" style="text-decoration: none; display: inline-block;"><img src="https://img.shields.io/badge/language-Arturo-6A156B.svg?style=for-the-badge" alt="Language"/></a>
@@ -286,17 +286,15 @@ They're all in [`examples`](examples):
 
 | | What it does | What you need |
 |---|---|---|
-| `01-own-light.art` | blinks the board's own light | nothing (but `sudo`) |
-| `02-morse.art` | says whatever you want, in Morse code | nothing (but `sudo`) |
-| `03-blink.art` | the "hello world" of electronics | an LED |
-| `04-button.art` | a button that turns a light on & off | an LED, a button |
-| `05-traffic-lights.art` | green, until somebody wants to cross | 3 LEDs, a button |
-| `06-reaction.art` | how fast are you? | an LED, a button |
-| `07-native.art` | every pin on the header, with nothing but libgpiod | nothing (but Arturo 0.11.1) |
-| `08-breathing.art` | a light that breathes | an LED, PWM |
-| `09-servo.art` | a servo, looking around | a servo, PWM |
-| `10-volume.art` | a volume knob | a rotary encoder |
-| `11-parking.art` | the closer you get, the faster it beeps | an HC-SR04, a buzzer |
+| `01-morse.art` | says whatever you want, in Morse code | nothing: it's the board's own light (with `sudo`) |
+| `02-traffic-lights.art` | green, until somebody wants to cross | 3 LEDs, a button, a buzzer |
+| `03-mood-lamp.art` | a lamp of any color: turn the knob to change it | an RGB LED, a rotary encoder - with PWM |
+| `04-duel.art` | two players: who's the fastest? | an LED, 2 buttons, a buzzer |
+| `05-alarm.art` | a burglar alarm | a motion sensor, a door sensor, a buzzer, a button |
+| `06-safe.art` | three numbers - & if they're the right ones, it opens | a rotary encoder, a servo, a buzzer - with PWM |
+| `07-robot.art` | goes wherever it wants, without bumping into things | 2 motors, a distance sensor, a button |
+| `08-watering.art` | waters your plants, when they need it | a soil sensor, a pump (with a relay) |
+| `09-native.art` | every pin on the header, with nothing but libgpiod | nothing (but Arturo 0.11.1) |
 
 (with each LED: a resistor, around 330 ohm)
 

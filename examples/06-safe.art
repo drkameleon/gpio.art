@@ -1,0 +1,47 @@
+;===============================================
+; A safe: turn the knob to pick a number & press
+; it, three times. If they're the right ones, it opens
+;
+;   a rotary encoder            5 (CLK), 6 (DT), 27 (SW)
+;   a servo, for its bolt       18 (with PWM)
+;   a buzzer                    4
+;
+; (PWM: sudo dtoverlay pwm-gpio gpio=18)
+;===============================================
+
+import 'gpio!
+
+secret: [3 1 4]
+
+knob: dial 5 6!
+enter: button 27!
+bolt: servo 18!
+bell: buzzer 4!
+
+number: 0
+picked: []
+bolt\turn 0
+
+knob\clockwise [ number: (number + 1) % 10  print number ]
+knob\counterclockwise [ number: (number + 9) % 10  print number ]
+
+enter\pressed [
+    'picked ++ number
+    print ["So far:" picked]
+
+    if 3 = size picked [
+        (picked = secret)? [
+            print "It's open! (for 5 seconds)"
+            bolt\turn 90
+            pause 5`s
+            bolt\turn 0
+        ][
+            print "Wrong!"
+            bell\beep.times: 3 100
+        ]
+        picked: []
+    ]
+]
+
+print "Three numbers, please..."
+watch

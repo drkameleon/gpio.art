@@ -1,0 +1,25 @@
+;===============================================
+; Somebody to water your plants,
+; while you're on holidays
+;
+;   a soil sensor                26 (high: it's dry)
+;   a pump, through a relay      17
+;===============================================
+
+import 'gpio!
+
+; (a drop here & there doesn't count)
+soil: pin.bounce: 1`s 26!
+pump: pin.output 17!
+
+water: function [][
+    print [now "- it's dry: here you are!"]
+    pump\high
+    pause 3`s
+    pump\low
+]!
+
+if soil\high? -> water
+soil\rises -> water
+
+watch

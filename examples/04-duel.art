@@ -1,0 +1,44 @@
+;===============================================
+; Two players, & a light: when it
+; goes on, whoever's first wins. But
+; if you can't wait for it, you lose!
+;
+;   an LED                      17
+;   a button for each           27, 16
+;   a buzzer                    4
+;===============================================
+
+import 'gpio!
+
+light: led 17!
+bell: buzzer 4!
+left: button 27!
+right: button 16!
+
+fastest: null
+left\pressed [ fastest: "left"  stop ]
+right\pressed [ fastest: "right"  stop ]
+
+score: #[left: 0 right: 0]
+
+loop 1..3 'game [
+    print ~"\nRound |game|: wait for it..."
+    fastest: null
+    watchFor random 2000 5000
+
+    (null? fastest)? [
+        light\on
+        watch
+        print ~"The one on the |fastest| wins!"
+    ][
+        print ~"Too early! The one on the |fastest| loses."
+        fastest: (fastest = "left")? -> "right" -> "left"
+    ]
+
+    score\[fastest]: score\[fastest] + 1
+    light\off
+    bell\beep 100
+    watch
+]
+
+print ~"\nleft |score\left| - |score\right| right"

@@ -1,0 +1,36 @@
+;===============================================
+; A burglar alarm: if anything moves, or somebody
+; opens the door, it goes off - until you keep
+; the button pressed for 2 seconds
+;
+;   a motion sensor (PIR)       20
+;   a door sensor (a magnet)    21
+;   a siren (or a buzzer)       4
+;   a button                    27
+;===============================================
+
+import 'gpio!
+
+motion: pin.down 20!
+door: pin.up 21!
+siren: buzzer 4!
+key: button 27!
+
+armed?: true
+alert: function [what :string][
+    print what
+    if armed? -> siren\blink 200
+]!
+
+motion\rises -> alert "Something's moving!"
+door\rises -> alert "Somebody opened the door!"
+door\falls -> print "The door is closed."
+
+key\held.for: 2`s [
+    armed?: not? armed?
+    siren\off
+    print (armed?)? -> "The alarm is on." -> "The alarm is off."
+]
+
+print "The alarm is on."
+watch

@@ -34,9 +34,12 @@ turn: function [][
     join.with:"; " @[pull 5 0 pull 6 0 pull 5 1 pull 6 1 "sleep 0.1"]
 ]
 
+; (& whatever else moves: the sensors, too)
 fingers: join.with:"; " @[
-    pull 27 1 pull 5 1 pull 6 1 "sleep 1"
-    turn turn press 27 0.1 turn press 27 2.5
+    join.with:"; " map [27 16 5 6 21] 'number -> pull number 1
+    join.with:"; " map [20 26] 'number -> pull number 0
+    "sleep 1"
+    turn turn press 27 0.1 pull 20 1 pull 26 1 turn press 16 0.1 press 21 0.1 press 27 2.5
 ]
 
 ;---------------------------
@@ -45,17 +48,18 @@ fingers: join.with:"; " @[
 
 dimming?: there? "dtoverlay"
 if dimming? ->
-    unless contains? execute "dtoverlay -l" "gpio=18" ->
-        discard execute "dtoverlay pwm-gpio gpio=18"
+    loop [12 13 18 19] 'number ->
+        unless contains? execute "dtoverlay -l" ~"gpio=|number|" ->
+            discard execute ~"dtoverlay pwm-gpio gpio=|number|"
 
 ; (those that can't work here - & why)
 missing: #[]
 unless exists? "/sys/class/leds/ACT" ->
-    loop ["01-own-light" "02-morse"] 'name -> missing\[name]: "the board has no light of its own"
+    missing\["01-morse"]: "the board has no light of its own"
 unless dimming? ->
-    loop ["08-breathing" "09-servo"] 'name -> missing\[name]: "no PWM"
+    loop ["03-mood-lamp" "06-safe"] 'name -> missing\[name]: "no PWM"
 unless sys\version > 0.11.0 ->
-    missing\["07-native"]: "needs Arturo 0.11.1"
+    missing\["09-native"]: "needs Arturo 0.11.1"
 
 ;---------------------------
 ; Here we go
