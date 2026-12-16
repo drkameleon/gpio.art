@@ -3,3 +3,9 @@
 
 # IDEs
 .vscode/
+
+# macOS
+.DS_Store
+
+# IDEs
+.vscode/
