@@ -1,0 +1,24 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/native/system.art
+;===============================================
+
+; What we need from Linux itself: to wait for more than
+; one pin at a time, a clock - & why something failed
+
+define :waited [file :cint events :i16 got :i16]
+define :moment [seconds :clong nanoseconds :clong]
+
+poll:       foreign 'poll [files [:waited] count :culong timeout :cint] :cint
+readClock:  foreign 'clock_gettime [which :cint 'time :moment] :cint
+
+; (what C calls `errno` is actually a function)
+errorAt:    foreign '__errno_location [] :pointer
+errorText:  foreign 'strerror [code :cint] :string

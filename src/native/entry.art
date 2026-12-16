@@ -1,0 +1,17 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/native/entry.art
+;===============================================
+
+; libgpiod, as it is - all of it, for whatever's not in a word of ours:
+; only for those who ask for it, with `import "gpio/native"!`
+; (e.g. `gpiod\chipOpen "/dev/gpiochip0"`)
+
+gpiod: import.lean ./"gpiod.art"

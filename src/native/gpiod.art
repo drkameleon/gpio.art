@@ -1,0 +1,177 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/native/gpiod.art
+;===============================================
+
+; libgpiod, as it is - all of it: every function in gpiod.h,
+; with the same name & the same arguments - in the same order -
+; as there (just in camelCase): written by tools/bindings.art
+; (so, don't edit it - run that again)
+;
+; (whatever we get from it, is freed on its own when it's no longer
+; used - or right away, with `release`: so, these aren't here)
+;   gpiod_chip_close, gpiod_chip_info_free
+;   gpiod_line_info_free, gpiod_info_event_free
+;   gpiod_line_request_release, gpiod_line_settings_free
+;   gpiod_line_config_free, gpiod_request_config_free
+;   gpiod_edge_event_free, gpiod_edge_event_buffer_free
+
+import.library "gpiod"
+
+;---------------------------
+; GPIO chips
+;---------------------------
+
+chipOpen:                  foreign.free: 'gpiod_chip_close 'gpiod_chip_open [path :string] :pointer
+chipGetInfo:               foreign.free: 'gpiod_chip_info_free 'gpiod_chip_get_info [chip :pointer] :pointer
+chipGetPath:               foreign 'gpiod_chip_get_path [chip :pointer] :string
+chipGetLineInfo:           foreign.free: 'gpiod_line_info_free 'gpiod_chip_get_line_info [chip :pointer offset :cuint] :pointer
+chipWatchLineInfo:         foreign.free: 'gpiod_line_info_free 'gpiod_chip_watch_line_info [chip :pointer offset :cuint] :pointer
+chipUnwatchLineInfo:       foreign 'gpiod_chip_unwatch_line_info [chip :pointer offset :cuint] :cint
+chipGetFd:                 foreign 'gpiod_chip_get_fd [chip :pointer] :cint
+chipWaitInfoEvent:         foreign 'gpiod_chip_wait_info_event [chip :pointer timeoutNs :i64] :cint
+chipReadInfoEvent:         foreign.free: 'gpiod_info_event_free 'gpiod_chip_read_info_event [chip :pointer] :pointer
+chipGetLineOffsetFromName: foreign 'gpiod_chip_get_line_offset_from_name [chip :pointer name :string] :cint
+chipRequestLines:          foreign.free: 'gpiod_line_request_release 'gpiod_chip_request_lines [chip :pointer reqCfg :pointer lineCfg :pointer] :pointer
+
+;---------------------------
+; Chip info
+;---------------------------
+
+chipInfoGetName:     foreign 'gpiod_chip_info_get_name [info :pointer] :string
+chipInfoGetLabel:    foreign 'gpiod_chip_info_get_label [info :pointer] :string
+chipInfoGetNumLines: foreign 'gpiod_chip_info_get_num_lines [info :pointer] :csize
+
+;---------------------------
+; Line definitions
+;---------------------------
+
+lineValue:     #[error: neg 1 inactive: 0 active: 1]
+lineDirection: #[asIs: 1 input: 2 output: 3]
+lineEdge:      #[none: 1 rising: 2 falling: 3 both: 4]
+lineBias:      #[asIs: 1 unknown: 2 disabled: 3 pullUp: 4 pullDown: 5]
+lineDrive:     #[pushPull: 1 openDrain: 2 openSource: 3]
+lineClock:     #[monotonic: 1 realtime: 2 hte: 3]
+
+;---------------------------
+; Line info
+;---------------------------
+
+lineInfoCopy:                foreign.free: 'gpiod_line_info_free 'gpiod_line_info_copy [info :pointer] :pointer
+lineInfoGetOffset:           foreign 'gpiod_line_info_get_offset [info :pointer] :cuint
+lineInfoGetName:             foreign 'gpiod_line_info_get_name [info :pointer] :string
+lineInfoIsUsed:              foreign 'gpiod_line_info_is_used [info :pointer] :logical
+lineInfoGetConsumer:         foreign 'gpiod_line_info_get_consumer [info :pointer] :string
+lineInfoGetDirection:        foreign 'gpiod_line_info_get_direction [info :pointer] :cint
+lineInfoGetEdgeDetection:    foreign 'gpiod_line_info_get_edge_detection [info :pointer] :cint
+lineInfoGetBias:             foreign 'gpiod_line_info_get_bias [info :pointer] :cint
+lineInfoGetDrive:            foreign 'gpiod_line_info_get_drive [info :pointer] :cint
+lineInfoIsActiveLow:         foreign 'gpiod_line_info_is_active_low [info :pointer] :logical
+lineInfoIsDebounced:         foreign 'gpiod_line_info_is_debounced [info :pointer] :logical
+lineInfoGetDebouncePeriodUs: foreign 'gpiod_line_info_get_debounce_period_us [info :pointer] :culong
+lineInfoGetEventClock:       foreign 'gpiod_line_info_get_event_clock [info :pointer] :cint
+
+;---------------------------
+; Line status watch events
+;---------------------------
+
+infoEventType: #[requested: 1 released: 2 configChanged: 3]
+
+infoEventGetEventType:   foreign 'gpiod_info_event_get_event_type [event :pointer] :cint
+infoEventGetTimestampNs: foreign 'gpiod_info_event_get_timestamp_ns [event :pointer] :u64
+infoEventGetLineInfo:    foreign 'gpiod_info_event_get_line_info [event :pointer] :pointer
+
+;---------------------------
+; Line settings objects
+;---------------------------
+
+lineSettingsNew:                 foreign.free: 'gpiod_line_settings_free 'gpiod_line_settings_new [] :pointer
+lineSettingsReset:               foreign 'gpiod_line_settings_reset [settings :pointer] :nothing
+lineSettingsCopy:                foreign.free: 'gpiod_line_settings_free 'gpiod_line_settings_copy [settings :pointer] :pointer
+lineSettingsSetDirection:        foreign 'gpiod_line_settings_set_direction [settings :pointer direction :cint] :cint
+lineSettingsGetDirection:        foreign 'gpiod_line_settings_get_direction [settings :pointer] :cint
+lineSettingsSetEdgeDetection:    foreign 'gpiod_line_settings_set_edge_detection [settings :pointer edge :cint] :cint
+lineSettingsGetEdgeDetection:    foreign 'gpiod_line_settings_get_edge_detection [settings :pointer] :cint
+lineSettingsSetBias:             foreign 'gpiod_line_settings_set_bias [settings :pointer bias :cint] :cint
+lineSettingsGetBias:             foreign 'gpiod_line_settings_get_bias [settings :pointer] :cint
+lineSettingsSetDrive:            foreign 'gpiod_line_settings_set_drive [settings :pointer drive :cint] :cint
+lineSettingsGetDrive:            foreign 'gpiod_line_settings_get_drive [settings :pointer] :cint
+lineSettingsSetActiveLow:        foreign 'gpiod_line_settings_set_active_low [settings :pointer activeLow :logical] :nothing
+lineSettingsGetActiveLow:        foreign 'gpiod_line_settings_get_active_low [settings :pointer] :logical
+lineSettingsSetDebouncePeriodUs: foreign 'gpiod_line_settings_set_debounce_period_us [settings :pointer period :culong] :nothing
+lineSettingsGetDebouncePeriodUs: foreign 'gpiod_line_settings_get_debounce_period_us [settings :pointer] :culong
+lineSettingsSetEventClock:       foreign 'gpiod_line_settings_set_event_clock [settings :pointer eventClock :cint] :cint
+lineSettingsGetEventClock:       foreign 'gpiod_line_settings_get_event_clock [settings :pointer] :cint
+lineSettingsSetOutputValue:      foreign 'gpiod_line_settings_set_output_value [settings :pointer value :cint] :cint
+lineSettingsGetOutputValue:      foreign 'gpiod_line_settings_get_output_value [settings :pointer] :cint
+
+;---------------------------
+; Line configuration objects
+;---------------------------
+
+lineConfigNew:                     foreign.free: 'gpiod_line_config_free 'gpiod_line_config_new [] :pointer
+lineConfigReset:                   foreign 'gpiod_line_config_reset [config :pointer] :nothing
+lineConfigAddLineSettings:         foreign 'gpiod_line_config_add_line_settings [config :pointer offsets [:cuint] numOffsets :csize settings :pointer] :cint
+lineConfigGetLineSettings:         foreign.free: 'gpiod_line_settings_free 'gpiod_line_config_get_line_settings [config :pointer offset :cuint] :pointer
+lineConfigSetOutputValues:         foreign 'gpiod_line_config_set_output_values [config :pointer values [:cint] numValues :csize] :cint
+lineConfigGetNumConfiguredOffsets: foreign 'gpiod_line_config_get_num_configured_offsets [config :pointer] :csize
+lineConfigGetConfiguredOffsets:    foreign 'gpiod_line_config_get_configured_offsets [config :pointer offsets :pointer maxOffsets :csize] :csize
+
+;---------------------------
+; Request configuration objects
+;---------------------------
+
+requestConfigNew:                foreign.free: 'gpiod_request_config_free 'gpiod_request_config_new [] :pointer
+requestConfigSetConsumer:        foreign 'gpiod_request_config_set_consumer [config :pointer consumer :string] :nothing
+requestConfigGetConsumer:        foreign 'gpiod_request_config_get_consumer [config :pointer] :string
+requestConfigSetEventBufferSize: foreign 'gpiod_request_config_set_event_buffer_size [config :pointer eventBufferSize :csize] :nothing
+requestConfigGetEventBufferSize: foreign 'gpiod_request_config_get_event_buffer_size [config :pointer] :csize
+
+;---------------------------
+; Line request operations
+;---------------------------
+
+lineRequestGetChipName:          foreign 'gpiod_line_request_get_chip_name [request :pointer] :string
+lineRequestGetNumRequestedLines: foreign 'gpiod_line_request_get_num_requested_lines [request :pointer] :csize
+lineRequestGetRequestedOffsets:  foreign 'gpiod_line_request_get_requested_offsets [request :pointer offsets :pointer maxOffsets :csize] :csize
+lineRequestGetValue:             foreign 'gpiod_line_request_get_value [request :pointer offset :cuint] :cint
+lineRequestGetValuesSubset:      foreign 'gpiod_line_request_get_values_subset [request :pointer numValues :csize offsets [:cuint] values :pointer] :cint
+lineRequestGetValues:            foreign 'gpiod_line_request_get_values [request :pointer values :pointer] :cint
+lineRequestSetValue:             foreign 'gpiod_line_request_set_value [request :pointer offset :cuint value :cint] :cint
+lineRequestSetValuesSubset:      foreign 'gpiod_line_request_set_values_subset [request :pointer numValues :csize offsets [:cuint] values [:cint]] :cint
+lineRequestSetValues:            foreign 'gpiod_line_request_set_values [request :pointer values [:cint]] :cint
+lineRequestReconfigureLines:     foreign 'gpiod_line_request_reconfigure_lines [request :pointer config :pointer] :cint
+lineRequestGetFd:                foreign 'gpiod_line_request_get_fd [request :pointer] :cint
+lineRequestWaitEdgeEvents:       foreign 'gpiod_line_request_wait_edge_events [request :pointer timeoutNs :i64] :cint
+lineRequestReadEdgeEvents:       foreign 'gpiod_line_request_read_edge_events [request :pointer buffer :pointer maxEvents :csize] :cint
+
+;---------------------------
+; Line edge events handling
+;---------------------------
+
+edgeEventType: #[risingEdge: 1 fallingEdge: 2]
+
+edgeEventCopy:               foreign.free: 'gpiod_edge_event_free 'gpiod_edge_event_copy [event :pointer] :pointer
+edgeEventGetEventType:       foreign 'gpiod_edge_event_get_event_type [event :pointer] :cint
+edgeEventGetTimestampNs:     foreign 'gpiod_edge_event_get_timestamp_ns [event :pointer] :u64
+edgeEventGetLineOffset:      foreign 'gpiod_edge_event_get_line_offset [event :pointer] :cuint
+edgeEventGetGlobalSeqno:     foreign 'gpiod_edge_event_get_global_seqno [event :pointer] :culong
+edgeEventGetLineSeqno:       foreign 'gpiod_edge_event_get_line_seqno [event :pointer] :culong
+edgeEventBufferNew:          foreign.free: 'gpiod_edge_event_buffer_free 'gpiod_edge_event_buffer_new [capacity :csize] :pointer
+edgeEventBufferGetCapacity:  foreign 'gpiod_edge_event_buffer_get_capacity [buffer :pointer] :csize
+edgeEventBufferGetEvent:     foreign 'gpiod_edge_event_buffer_get_event [buffer :pointer index :culong] :pointer
+edgeEventBufferGetNumEvents: foreign 'gpiod_edge_event_buffer_get_num_events [buffer :pointer] :csize
+
+;---------------------------
+; Stuff that didn't fit anywhere else
+;---------------------------
+
+isGpiochipDevice: foreign 'gpiod_is_gpiochip_device [path :string] :logical
+apiVersion:       foreign 'gpiod_api_version [] :string
