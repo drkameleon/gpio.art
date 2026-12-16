@@ -1,0 +1,103 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/types/led.art
+;===============================================
+
+; Things that are either on or off: an LED, a buzzer -
+; or one of the lights the board comes with
+
+import ./"pin.art"
+
+define :led is :outputPin [
+    kind: method [][ "led" ]
+    state: method [][ (\active?)? -> "on" -> "off" ]
+
+    on?: method [][
+        ;; description: « is it on?
+        ;; returns: :logical
+        \active?
+    ]
+
+    on: method [][
+        ;; description: « turn it on
+        \settled true
+    ]
+
+    off: method [][
+        ;; description: « turn it off
+        \settled false
+    ]
+
+    toggle: method [][
+        ;; description: « turn it off if it's on, or on if it's off
+        \settled not? \active?
+    ]
+
+    blink: method [time :integer :quantity][
+        ;; description: « turn it on & off, again and again - while we `watch`: so long on, so long off (in milliseconds - or e.g. 2`s)
+        ;; options: [
+        ;;      times: :integer « ...& stop after that many times
+        ;; ]
+        \alternate time attr 'times
+    ]
+]
+
+; (one that beeps on its own, as soon as it's on)
+define :buzzer is :led [
+    kind: method [][ "buzzer" ]
+
+    beep: method [time :integer :quantity][
+        ;; description: « same as `blink` - but just once, unless told otherwise
+        ;; options: [
+        ;;      times: :integer « that many times
+        ;; ]
+        \alternate time (attr 'times) ?? 1
+    ]
+]
+
+; one of the board's own: it's not on any pin, Linux takes care
+; of it - & we set it through a couple of files
+define :ownLight is :led [
+    init: method [board name on?][
+        \board: board
+        \number: name
+        \every: 0
+        \left: 0
+        \due: null
+        \line: ~"/sys/class/leds/|name|"
+        unless exists? \line ->
+            throw.as: gpioMisused ~"this board has no light called '|name|: there's |\others|"
+
+        ; (what it normally shows: & so it will again, once it's closed)
+        shown: match.capture.once read ~"|\line|/trigger" {/\[(.+)\]/}
+        \shown: (empty? shown)? -> "none" -> first shown
+        \write "none" "trigger"
+        \turn on?
+    ]
+
+    others: method [][
+        join.with:", " map list "/sys/class/leds" 'path -> "'" ++ last split.path path
+    ]
+
+    active?: method [][ "0" <> strip read ~"|\opened|/brightness" ]
+    turn: method [on?][ \write (on?)? -> "1" -> "0" "brightness" ]
+
+    write: method [text file][
+        if throws? [ write text ~"|\opened|/|file|" ] ->
+            throw.as: gpioFailed ~"couldn't set the board's own light '|\number|: only root can (so: try with `sudo`)"
+    ]
+
+    close: method [][
+        ;; description: « let go of this light: it's back to what it was showing before
+        if null? \line -> return null
+        \write \shown "trigger"
+        \line: null
+    ]
+]
