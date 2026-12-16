@@ -64,6 +64,12 @@ check "dim 101: an error" fails? gpioMisused [ light\dim 101 ]
 light\close
 check "closed: an error" fails? gpioMisused [ light\on ]
 
+light: led.inverted 18!
+light\dim 30
+took: high 18
+check ~"led.inverted: dim 30 (|took|)" about? took 700
+light\close
+
 plain: led 17!
 plain\dim 100
 check "no PWM: 100 is fine" plain\on?
@@ -72,5 +78,31 @@ check "no PWM: 0, too" not? plain\on?
 err: try [ plain\dim 50 ]
 check "no PWM: anything else, an error that says what to do" and? err\kind = gpioFailed contains? err\message "dtoverlay pwm-gpio gpio=17"
 plain\close
+
+;---------------------------
+; Servos
+;---------------------------
+
+arm: servo 18!
+check "servo: we don't know where it is" "<servo 18: relaxed>" = to :string arm
+loop [0 1000 90 1500 180 2000] [angle target][
+    arm\turn angle
+    took: high 18
+    check ~"servo: turn |angle| (|took|)" about? took target
+]
+check "servo: as a string" "<servo 18: 180 degrees>" = to :string arm
+check "servo: turn 200, an error" fails? gpioMisused [ arm\turn 200 ]
+arm\relax
+check "servo: relax" zero? high 18
+arm\close
+arm\close
+check "servo: closed" fails? gpioMisused [ arm\turn 0 ]
+
+wider: servo.narrow: 0.5 .wide: 2.5 18!
+wider\turn 0
+took: high 18
+check ~"servo.narrow (|took|)" about? took 500
+wider\close
+check "servo, without PWM: an error" fails? gpioFailed [ servo 17 ]
 
 print "\nEverything's fine!"

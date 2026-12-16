@@ -1,0 +1,68 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/types/servo.art
+;===============================================
+
+; A servo: a motor that goes to given angle - & stays there
+
+define :servo [
+    init: method [board number wave narrow wide][
+        \board: board
+        \number: number
+        \wave: wave
+        \narrow: narrow                         ; (how long on: for 0 degrees, in ms)
+        \wide: wide                             ; (...& for 180)
+        \angle: null                            ; (we don't know yet)
+    ]
+
+    string: method [][
+        where: when [
+            null? \wave  -> "closed"
+            null? \angle -> "relaxed"
+            any          -> ~"|\angle| degrees"
+        ]
+        ~"<servo |\number|: |where|>"
+    ]
+
+    turn: method [angle :integer :floating][
+        ;; description: « turn it to given angle: from 0 to 180 degrees (90: right in the middle)
+        unless between? angle 0 180 ->
+            throw.as: gpioMisused ~"a servo goes from 0 to 180 degrees - not |angle|"
+        time: \narrow + (angle * \wide - \narrow) // 180
+        \send time
+        \angle: angle
+    ]
+
+    relax: method [][
+        ;; description: « let it loose: it won't try to stay where it is anymore
+        \send 0
+        \angle: null
+    ]
+
+    close: method [][
+        ;; description: « let go of its pin (nothing happens, if it's closed already)
+        unless null? \wave [
+            wave: \wave!
+            wave\close
+            \wave: null
+        ]
+    ]
+
+    ;-----------------------------------
+    ; Private
+    ;-----------------------------------
+
+    ; so long on (in milliseconds), 50 times a second: that's how they're told
+    send: method [time][
+        if null? \wave -> throw.as: gpioMisused ~"pin |\number| is closed"
+        wave: \wave!
+        wave\shape time * 1000000 20000000
+    ]
+]

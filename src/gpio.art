@@ -23,7 +23,8 @@
 ;     pin.art         a pin: one we set - or one we read
 ;     wave.art        ...one that's on for just a part of the time
 ;     led.art         ...an LED, a buzzer, the board's own lights
-;     button.art      ...& a button
+;     button.art      ...a button
+;     servo.art       ...or just one, but a special one: a servo
 ;   gpio.art        ...and what puts it all together
 
 gpioMissing:    to :errorKind "GPIO Library Missing"
@@ -52,6 +53,7 @@ export module [
     import ./"types/wave.art"
     import ./"types/led.art"
     import ./"types/button.art"
+    import ./"types/servo.art"
 
     board: to :board [
         import.lean ./"native/gpiod.art"
@@ -108,6 +110,23 @@ export module [
         ;; }
         [inverted chip]: @[(attr 'inverted) ?? false, attr 'chip]
         \watcher\keep to :buzzer [\board pin chip inverted false]
+    ]
+
+    servo: method.public [pin :integer][
+        ;; description: « a servo on given pin: `turn`, `relax` (it needs Linux's PWM on that pin)
+        ;; options: [
+        ;;      narrow: :integer :floating « what it takes for 0 degrees, in milliseconds (default: 1 - if it doesn't get there, try 0.5)
+        ;;      wide: :integer :floating « ...& for 180 (default: 2 - or try 2.5)
+        ;; ]
+        ;; returns: :servo
+        ;; example: {
+        ;;      arm: servo 18!
+        ;;      arm\turn 45
+        ;; }
+        [narrow wide]: @[(attr 'narrow) ?? 1, (attr 'wide) ?? 2]
+        wave: \board\waveOn pin
+        if null? wave -> \board\needsWave pin
+        to :servo [\board pin wave narrow wide]
     ]
 
     button: method.public [pin :integer][
