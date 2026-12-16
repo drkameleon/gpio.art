@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-     <i>GPIO pins for Arturo: LEDs, buttons, motors, servos,<br>sensors & more, on your Raspberry Pi!</i>
+     <i>Raspberry Pi GPIO for Arturo: LEDs, buttons,<br>motors, servos, sensors & more!</i>
      <br><br>
      <img src="https://img.shields.io/github/license/drkameleon/gpio.art?style=for-the-badge">
     <a href="https://github.com/arturo-lang/arturo" style="text-decoration: none; display: inline-block;"><img src="https://img.shields.io/badge/language-Arturo-6A156B.svg?style=for-the-badge" alt="Language"/></a>
