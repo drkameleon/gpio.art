@@ -24,6 +24,7 @@
 ;     wave.art        ...one that's on for just a part of the time
 ;     led.art         ...an LED, a buzzer, the board's own lights
 ;     button.art      ...a button
+;     dial.art        ...a knob that turns
 ;     rgbled.art      & what takes more than one: an LED of any color,
 ;     motor.art       ...a motor
 ;     servo.art       ...or just one, but a special one: a servo
@@ -55,6 +56,7 @@ export module [
     import ./"types/wave.art"
     import ./"types/led.art"
     import ./"types/button.art"
+    import ./"types/dial.art"
     import ./"types/rgbled.art"
     import ./"types/motor.art"
     import ./"types/servo.art"
@@ -181,6 +183,22 @@ export module [
         ;; }
         [down? bounce chip]: @[(attr 'down) ?? false, (attr 'bounce) ?? 10, attr 'chip]
         \watcher\keep to :button [\board pin chip (down?)? -> 'pullDown -> 'pullUp bounce]
+    ]
+
+    dial: method.public [one :integer other :integer][
+        ;; description: « a knob that turns, for as long as you like (a "rotary encoder"), on given pins - CLK & DT: what to do, when it's turned `clockwise` or `counterclockwise`
+        ;; options: [
+        ;;      chip: :string « it's on that chip (default: the one with the header's pins)
+        ;; ]
+        ;; returns: :dial
+        ;; example: {
+        ;;      volume: 5
+        ;;      knob: dial 5 6!
+        ;;      knob\clockwise [ volume: volume + 1 ]
+        ;;      knob\counterclockwise [ volume: volume - 1 ]
+        ;;      watch
+        ;; }
+        \watcher\keep to :dial [\board one other attr 'chip]
     ]
 
     pin: method.public [number :integer][

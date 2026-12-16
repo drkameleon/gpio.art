@@ -163,6 +163,36 @@ watchFor 20
 check ~"pin: rises & falls (|ups| & |downs|)" and? ups = 2 downs = 1
 
 ;---------------------------
+; Dials
+;---------------------------
+
+put 8 1
+put 9 1
+knob2: dial.chip: chip 8 9!
+turns: []
+knob2\clockwise [ 'turns ++ 'right ]
+knob2\counterclockwise [ 'turns ++ 'left ]
+
+turn: function [first second][
+    put first 0
+    put second 0
+    put first 1
+    put second 1
+]
+turn 8 9
+turn 8 9
+turn 9 8
+watchFor 20
+check "dial: which way, in order" turns = ['right 'right 'left]
+
+turns: []
+put 8 0
+put 8 1
+watchFor 20
+check "dial: not a whole step" empty? turns
+check "dial: as a string" "<dial 8 & 9: open>" = to :string knob2
+
+;---------------------------
 ; When something goes wrong
 ;---------------------------
 

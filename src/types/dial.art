@@ -1,0 +1,85 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/types/dial.art
+;===============================================
+
+; A knob that turns, for as long as you like (a "rotary encoder"): two
+; pins, that go low & high again at every step - & which one
+; goes first, says which way it's turned
+
+import ./"pin.art"
+
+define :dial is :inputPin [
+    init: method [board one other chip][
+        \board: board
+        \number: one
+        \other: other
+        \due: null
+        \goingUp: []                            ; (turned clockwise: what to do)
+        \goingDown: []                          ; (...& counterclockwise)
+        \events: board\gpiod\edgeEventBufferNew 16
+
+        ; (both of them together: so, we get to know what came first)
+        \line: board\request @[one other] chip #[
+            lineSettingsSetDirection: board\gpiod\lineDirection\input
+            lineSettingsSetEdgeDetection: board\gpiod\lineEdge\both
+            lineSettingsSetActiveLow: true
+            lineSettingsSetBias: board\gpiod\lineBias\pullUp
+            lineSettingsSetDebouncePeriodUs: 1000
+        ]
+        \now: [0 0]                              ; (which ones are low: 1)
+        \moved: 0                               ; (since the last step: a quarter of it at a time)
+    ]
+
+    string: method [][
+        state: (null? \line)? -> "closed" -> "open"
+        ~"<dial |\number| & |\other|: |state|>"
+    ]
+
+    clockwise: method [action :block][
+        ;; description: « run given block, at every step clockwise
+        \goingUp: \goingUp ++ @[action]
+    ]
+
+    counterclockwise: method [action :block][
+        ;; description: « run given block, at every step counterclockwise
+        \goingDown: \goingDown ++ @[action]
+    ]
+
+    ;-----------------------------------
+    ; Private
+    ;-----------------------------------
+
+    news: method [][
+        flatten.once map \board\happened \opened \events 'event -> \step event\0 event\1
+    ]
+
+    ; turned clockwise, it always goes through these, in this order
+    ; - & the other way round, counterclockwise: a step is all of them
+    ; (so, if it bounces, it just goes one back & one forth)
+    step: method [number up][
+        order: [[0 0] [1 0] [1 1] [0 1]]
+        low: (up)? -> 1 -> 0
+        before: index order \now
+        \now: (number = \number)? -> @[low \now\1] -> @[\now\0 low]
+        quarters: (4 + (index order \now) - before) % 4
+        if quarters = 1 -> \moved: \moved + 1
+        if quarters = 3 -> \moved: \moved - 1
+
+        unless \now = [0 0] -> return []
+        total: \moved
+        \moved: 0
+        when [
+            total > 1     -> \goingUp
+            total < neg 1 -> \goingDown
+            any           -> []
+        ]
+    ]
+]
