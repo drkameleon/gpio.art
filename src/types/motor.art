@@ -1,0 +1,64 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/types/motor.art
+;===============================================
+
+; A motor, behind a driver (L298N, L293D, DRV8833...): one
+; pin makes it go forward, the other one backward
+
+define :motor [
+    init: method [ahead back][
+        \ahead: ahead
+        \back: back
+        \speed: 0
+    ]
+
+    string: method [][
+        ~"<motor |\ahead\number| & |\back\number|: |\speed|%>"
+    ]
+
+    go: method [speed :integer :floating][
+        ;; description: « go at given speed: from 100 (forward, as fast as it can) to -100 (backward) - 0: stop
+        unless between? speed (neg 100) 100 ->
+            throw.as: gpioMisused ~"how fast? From -100 to 100, please - not |speed|"
+
+        ; (first, the one that stops: never both of them at once)
+        (speed < 0)? [
+            \ahead\dim 0
+            \back\dim abs speed
+        ][
+            \back\dim 0
+            \ahead\dim speed
+        ]
+        \speed: speed
+    ]
+
+    forward: method [][
+        ;; description: « go forward, as fast as it can
+        \go 100
+    ]
+
+    backward: method [][
+        ;; description: « go backward, as fast as it can
+        \go neg 100
+    ]
+
+    halt: method [][
+        ;; description: « stop
+        \go 0
+    ]
+
+    close: method [][
+        ;; description: « stop & let go of its pins
+        unless \ahead\closed? -> \halt
+        \ahead\close
+        \back\close
+    ]
+]

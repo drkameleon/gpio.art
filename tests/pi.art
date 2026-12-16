@@ -105,4 +105,25 @@ check ~"servo.narrow (|took|)" about? took 500
 wider\close
 check "servo, without PWM: an error" fails? gpioFailed [ servo 17 ]
 
+;---------------------------
+; Motors
+;---------------------------
+
+up?: function [number][ contains? execute ~"pinctrl get |number|" "| hi" ]
+
+wheel: motor 13 18!
+wheel\forward
+check "motor: forward" and? up? 13 not? up? 18
+wheel\backward
+check "motor: backward" and? up? 18 not? up? 13
+wheel\go neg 40
+took: high 18
+check ~"motor: go -40 (|took|)" and? about? took 400 not? up? 13
+check "motor: as a string" "<motor 13 & 18: -40%>" = to :string wheel
+wheel\halt
+check "motor: halt" not? or? up? 13 up? 18
+check "motor: go 200, an error" fails? gpioMisused [ wheel\go 200 ]
+wheel\close
+wheel\close
+
 print "\nEverything's fine!"

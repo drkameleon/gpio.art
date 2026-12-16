@@ -24,6 +24,7 @@
 ;     wave.art        ...one that's on for just a part of the time
 ;     led.art         ...an LED, a buzzer, the board's own lights
 ;     button.art      ...a button
+;     motor.art       ...a motor
 ;     servo.art       ...or just one, but a special one: a servo
 ;   gpio.art        ...and what puts it all together
 
@@ -53,6 +54,7 @@ export module [
     import ./"types/wave.art"
     import ./"types/led.art"
     import ./"types/button.art"
+    import ./"types/motor.art"
     import ./"types/servo.art"
 
     board: to :board [
@@ -110,6 +112,21 @@ export module [
         ;; }
         [inverted chip]: @[(attr 'inverted) ?? false, attr 'chip]
         \watcher\keep to :buzzer [\board pin chip inverted false]
+    ]
+
+    motor: method.public [ahead :integer back :integer][
+        ;; description: « a motor, behind a driver with a pin for each way: `forward`, `backward`, `halt` - & `go`, at any speed (that one needs Linux's PWM on both of its pins)
+        ;; returns: :motor
+        ;; example: {
+        ;;      wheel: motor 23 24!
+        ;;      wheel\forward
+        ;;      pause 2`s
+        ;;      wheel\halt
+        ;; }
+        to :motor [
+            \lightOn ahead null false false
+            \lightOn back null false false
+        ]
     ]
 
     servo: method.public [pin :integer][
