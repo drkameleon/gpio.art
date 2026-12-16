@@ -21,6 +21,7 @@
 ;     board.art       what's behind every pin: its chip, & whatever goes through C
 ;     watcher.art     ...& who keeps an eye on all of them
 ;     pin.art         a pin: one we set - or one we read
+;     wave.art        ...one that's on for just a part of the time
 ;     led.art         ...an LED, a buzzer, the board's own lights
 ;     button.art      ...& a button
 ;   gpio.art        ...and what puts it all together
@@ -48,6 +49,7 @@ export module [
 
     import ./"types/board.art"
     import ./"types/watcher.art"
+    import ./"types/wave.art"
     import ./"types/led.art"
     import ./"types/button.art"
 
@@ -57,6 +59,15 @@ export module [
     ]
     watcher: to :watcher []
 
+    ; something on given pin that we turn on & off - & that
+    ; we can dim as well, if Linux knows how to
+    lightOn: method [pin chip inverted lit][
+        wave: (null? chip)? -> \board\waveOn pin -> null
+        \watcher\keep (null? wave)?
+            -> to :led [\board pin chip inverted lit]
+            -> to :dimmableLed [\board pin wave inverted lit]
+    ]
+
     ; (only set *after* the block has run)
     failure: null
 
@@ -65,7 +76,7 @@ export module [
     ;---------------------------
 
     led: method.public [pin :integer :literal][
-        ;; description: « an LED on given pin: `on`, `off`, `toggle`, `blink`... (or, with a name, one of the board's own: e.g. 'ACT)
+        ;; description: « an LED on given pin: `on`, `off`, `toggle`, `blink`, `dim`, `pulse`... (or, with a name, one of the board's own: e.g. 'ACT)
         ;; options: [
         ;;      lit: :logical « on, from the start
         ;;      inverted: :logical « it's on when the pin is low
@@ -78,9 +89,9 @@ export module [
         ;;      pause 1`s
         ;;      light\off
         ;; }
-        [lit? inverted? path]: @[(attr 'lit) ?? false, (attr 'inverted) ?? false, attr 'chip]
-        if literal? pin -> return \watcher\keep to :ownLight [\board pin lit?]
-        \watcher\keep to :led [\board pin path inverted? lit?]
+        [lit inverted chip]: @[(attr 'lit) ?? false, (attr 'inverted) ?? false, attr 'chip]
+        if literal? pin -> return \watcher\keep to :ownLight [\board pin lit]
+        \lightOn pin chip inverted lit
     ]
 
     buzzer: method.public [pin :integer][
@@ -95,8 +106,8 @@ export module [
         ;;      alarm\beep.times: 3 200
         ;;      watch
         ;; }
-        [inverted? path]: @[(attr 'inverted) ?? false, attr 'chip]
-        \watcher\keep to :buzzer [\board pin path inverted? false]
+        [inverted chip]: @[(attr 'inverted) ?? false, attr 'chip]
+        \watcher\keep to :buzzer [\board pin chip inverted false]
     ]
 
     button: method.public [pin :integer][
@@ -112,8 +123,8 @@ export module [
         ;;      knob\pressed -> print "hello!"
         ;;      watch
         ;; }
-        [down? bounce path]: @[(attr 'down) ?? false, (attr 'bounce) ?? 10, attr 'chip]
-        \watcher\keep to :button [\board pin path (down?)? -> 'pullDown -> 'pullUp bounce]
+        [down? bounce chip]: @[(attr 'down) ?? false, (attr 'bounce) ?? 10, attr 'chip]
+        \watcher\keep to :button [\board pin chip (down?)? -> 'pullDown -> 'pullUp bounce]
     ]
 
     pin: method.public [number :integer][
@@ -135,16 +146,16 @@ export module [
         ;;      print door\high?
         ;; }
         options: attrs
-        path: (key? options 'chip)? -> options\chip -> null
+        chip: (key? options 'chip)? -> options\chip -> null
         if key? options 'output ->
-            return \watcher\keep to :writtenPin [\board number path false key? options 'high]
+            return \watcher\keep to :writtenPin [\board number chip false key? options 'high]
 
         pull: when [
             key? options 'up -> 'pullUp
             key? options 'down -> 'pullDown
             any -> 'asIs
         ]
-        \watcher\keep to :readPin [\board number path false pull (key? options 'bounce)? -> options\bounce -> 0]
+        \watcher\keep to :readPin [\board number chip false pull (key? options 'bounce)? -> options\bounce -> 0]
     ]
 
     watch: method.public.inline [][

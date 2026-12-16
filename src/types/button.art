@@ -15,11 +15,11 @@
 import ./"pin.art"
 
 define :button is :inputPin [
-    init: method [board number path pull bounce][
+    init: method [board number chip pull bounce][
         \holds: []                              ; (what to do when it's held: how long & what)
         \coming: []                             ; ...& those whose time hasn't come yet: when & what
         ; (pulled up: it's low when it's pressed)
-        super board number path pull = 'pullUp pull bounce
+        super board number chip pull = 'pullUp pull bounce
     ]
 
     kind: method [][ "button" ]

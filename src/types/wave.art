@@ -1,0 +1,57 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/types/wave.art
+;===============================================
+
+; A pin that's on for just a part of the time, over & over again:
+; that's how things are dimmed, slowed down - or told where to turn
+;
+; (Linux does it, all by itself - so, it's precise, it goes on no matter
+; what we're doing & we don't even have to `watch`. But it has to be told
+; which pins: that's what `dtoverlay pwm-gpio` is for)
+
+define :wave [
+    init: method [folder][
+        \chip: folder
+        \folder: folder ++ "/pwm0"
+        \period: 0
+
+        ; (if somebody left it there, it's ours now)
+        unless exists? \folder [
+            write "0" \chip ++ "/export"
+            \ready
+        ]
+    ]
+
+    ; (it takes a moment, until we're allowed to use it)
+    ready: method [][
+        loop 1..50 'i [
+            unless throws? [ write "0" \folder ++ "/duty_cycle" ] -> return ø
+            pause 20
+        ]
+        throw.as: gpioFailed "Linux won't let us use this pin's PWM: is your user in the `gpio` group?"
+    ]
+
+    ; so long on, every so often (both of them: in nanoseconds)
+    shape: method [width period][
+        if period <> \period [
+            write "0" \folder ++ "/duty_cycle"          ; (never wider than its period)
+            write to :string period \folder ++ "/period"
+            write "1" \folder ++ "/enable"
+            \period: period
+        ]
+        write to :string to :integer width \folder ++ "/duty_cycle"
+    ]
+
+    close: method [][
+        write "0" \folder ++ "/duty_cycle"
+        write "0" \chip ++ "/unexport"
+    ]
+]

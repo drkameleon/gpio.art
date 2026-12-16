@@ -27,25 +27,25 @@ define :board [
     ; Opening pins
     ;-----------------------------------
 
-    ; given pin, ours from now on - until it's closed
-    ; (ways: what to set, before we ask for it)
-    request: method [number path ways][
+    ; given pins, ours from now on - until they're closed
+    ; (ways: what to set, before we ask for them)
+    request: method [numbers path ways][
         path: path ?? \header
         chip: \chipAt path
-        \existing number path chip
+        loop numbers 'number -> \existing number path chip
 
         settings: \gpiod\lineSettingsNew
         loop ways [way value] ->
             discard array [ call \gpiod\[way] @[settings value] ]     ; (some give nothing back)
 
         lines: \gpiod\lineConfigNew
-        discard \gpiod\lineConfigAddLineSettings lines @[number] 1 settings
+        discard \gpiod\lineConfigAddLineSettings lines numbers size numbers settings
 
         about: \gpiod\requestConfigNew
         \gpiod\requestConfigSetConsumer about "arturo"
 
         line: \gpiod\chipRequestLines chip about lines
-        if null? line -> \refused number chip \errorCode
+        if null? line -> \refused numbers chip \errorCode
         line
     ]
 
@@ -88,15 +88,17 @@ define :board [
             throw.as: gpioMisused ~"there's no pin |number|: they go from 0 to |count-1| (that's the number after `GPIO` - not where it is on the header)"
     ]
 
-    refused: method [number chip code][
-        if code = 16 [                                  ; (EBUSY)
+    refused: method [numbers chip code][
+        if code = 16 -> loop numbers 'number [          ; (EBUSY)
             about: \gpiod\chipGetLineInfo chip number
-            owner: (null? about)? -> null -> \gpiod\lineInfoGetConsumer about
+            unless \gpiod\lineInfoIsUsed about -> continue
+
+            owner: \gpiod\lineInfoGetConsumer about
             ; (a name from somebody else's program: not for `~`)
             by: (null? owner)? -> "" -> " (by: " ++ owner ++ ")"
             throw.as: gpioBusy ~"pin |number| is already in use" ++ by ++ ": if it's one of yours, `close` it first"
         ]
-        throw.as: gpioFailed ~"couldn't open pin |number|: |\reason code|"
+        throw.as: gpioFailed ~"couldn't open pin |first numbers|: |\reason code|"
     ]
 
     ; C says *if* it failed: for the reason, we have to ask
@@ -107,6 +109,52 @@ define :board [
         text: lower \system\errorText code
         (code = 13)? -> text ++ " - is your user in the `gpio` group?"      ; (EACCES)
                      -> text
+    ]
+
+    ; what's happened to given pins, since the last time: which one,
+    ; did it go up? & when (in nanoseconds)
+    ; (nothing gets lost, while we're busy: Linux keeps them for us - the last few)
+    happened: method [line events][
+        found: []
+        while [1 = \gpiod\lineRequestWaitEdgeEvents line 0][
+            count: \gpiod\lineRequestReadEdgeEvents line events 16
+            if count < 1 -> break
+            loop 0..count-1 'i [
+                event: \gpiod\edgeEventBufferGetEvent events i
+                'found ++ @[@[
+                    \gpiod\edgeEventGetLineOffset event
+                    \gpiod\edgeEventType\risingEdge = \gpiod\edgeEventGetEventType event
+                    \gpiod\edgeEventGetTimestampNs event
+                ]]
+            ]
+        ]
+        found
+    ]
+
+    ;-----------------------------------
+    ; Being on, part of the time
+    ;-----------------------------------
+
+    ; given pin's :wave - or null, if it hasn't got any
+    ; (they're called after their pin: `pwm_gpio@12` is 18 - in hex)
+    waveOn: method [number][
+        waves: "/sys/class/pwm"
+        unless exists? waves -> return null
+        name: "OF_FULLNAME=/pwm_gpio@" ++ to.format: "x" :string number
+        loop list waves 'folder [
+            about: folder ++ "/device/uevent"
+            if and? -> exists? about
+                    -> contains? split.lines read about name -> return to :wave [folder]
+        ]
+        null
+    ]
+
+    needsWave: method [number][
+        throw.as: gpioFailed ~{
+            pin |number| can only be on or off, for now. To have Linux do the rest:
+                until the next reboot:      sudo dtoverlay pwm-gpio gpio=|number|
+                from now on:                add `dtoverlay=pwm-gpio,gpio=|number|` to /boot/firmware/config.txt
+        }
     ]
 
     ;-----------------------------------

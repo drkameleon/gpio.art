@@ -17,10 +17,10 @@
 ;---------------------------
 
 define :openPin [
-    init: method [board number path ways][
+    init: method [board number chip ways][
         \board: board
         \number: number
-        \line: board\request number path ways
+        \line: board\request @[number] chip ways
         \due: null                             ; (when there'll be something to do - or: null)
     ]
 
@@ -76,24 +76,24 @@ define :openPin [
 ;---------------------------
 
 define :outputPin is :openPin [
-    init: method [board number path inverted? on?][
+    init: method [board number chip inverted lit][
         \every: 0                               ; (blinking: how often)
         \left: 0                                ; ...& how many times it still has to change
-        super board number path #[
+        super board number chip #[
             lineSettingsSetDirection: board\gpiod\lineDirection\output
-            lineSettingsSetActiveLow: inverted?
-            lineSettingsSetOutputValue: (on?)? -> 1 -> 0
+            lineSettingsSetActiveLow: inverted
+            lineSettingsSetOutputValue: (lit)? -> 1 -> 0
         ]
     ]
 
-    turn: method [on?][
-        discard \board\gpiod\lineRequestSetValue \opened \number (on?)? -> 1 -> 0
+    turn: method [lit][
+        discard \board\gpiod\lineRequestSetValue \opened \number (lit)? -> 1 -> 0
     ]
 
     ; (whatever it was doing, it's over)
-    settled: method [on?][
+    settled: method [lit][
         \due: null
-        \turn on?
+        \turn lit
     ]
 
     ; on & off, so many times (or: null - forever)
@@ -146,14 +146,14 @@ define :writtenPin is :outputPin [
 ;---------------------------
 
 define :inputPin is :openPin [
-    init: method [board number path inverted? pull bounce][
+    init: method [board number chip inverted pull bounce][
         \goingUp: []                            ; (what to do, when it happens)
         \goingDown: []
         \events: board\gpiod\edgeEventBufferNew 16
-        super board number path #[
+        super board number chip #[
             lineSettingsSetDirection: board\gpiod\lineDirection\input
             lineSettingsSetEdgeDetection: board\gpiod\lineEdge\both
-            lineSettingsSetActiveLow: inverted?
+            lineSettingsSetActiveLow: inverted
             lineSettingsSetBias: board\gpiod\lineBias\[pull]
             lineSettingsSetDebouncePeriodUs: 1000 * board\span bounce
         ]
@@ -164,25 +164,11 @@ define :inputPin is :openPin [
     ]
 
     news: method [][
-        flatten.once map \changes 'up? -> (up?)? -> \wentUp -> \wentDown
+        flatten.once map \board\happened \opened \events 'one ->
+            (one\1)? -> \wentUp -> \wentDown
     ]
     wentUp: method [][ \goingUp ]
     wentDown: method [][ \goingDown ]
-
-    ; what's happened to it, one by one: did it go up?
-    ; (nothing gets lost, while we're busy: Linux keeps them for us - the last few)
-    changes: method [][
-        gpiod: \board\gpiod
-        found: []
-        while [1 = gpiod\lineRequestWaitEdgeEvents \opened 0][
-            count: gpiod\lineRequestReadEdgeEvents \line \events 16
-            if count < 1 -> break
-            loop 0..count-1 'i ->
-                'found ++ gpiod\edgeEventType\risingEdge = gpiod\edgeEventGetEventType
-                                                           gpiod\edgeEventBufferGetEvent \events i
-        ]
-        found
-    ]
 ]
 
 define :readPin is :inputPin [

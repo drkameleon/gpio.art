@@ -10,8 +10,8 @@
 ; @file src/types/led.art
 ;===============================================
 
-; Things that are either on or off: an LED, a buzzer -
-; or one of the lights the board comes with
+; Things that are either on or off - or somewhere in between: an LED,
+; a buzzer, or one of the lights the board comes with
 
 import ./"pin.art"
 
@@ -20,7 +20,7 @@ define :led is :outputPin [
     state: method [][ (\active?)? -> "on" -> "off" ]
 
     on?: method [][
-        ;; description: « is it on?
+        ;; description: « is it on
         ;; returns: :logical
         \active?
     ]
@@ -47,6 +47,109 @@ define :led is :outputPin [
         ;; ]
         \alternate time attr 'times
     ]
+
+    dim: method [percent :integer :floating][
+        ;; description: « turn it on, but not all the way: from 0 (off) to 100 (on)
+        unless between? percent 0 100 ->
+            throw.as: gpioMisused ~"how bright? From 0 to 100, please - not |percent|"
+        \due: null
+        \glow percent
+    ]
+
+    pulse: method [time :integer :quantity][
+        ;; description: « slowly on & slowly off, again and again - while we `watch`: each time, for so long (in milliseconds - or e.g. 2`s)
+        ;; options: [
+        ;;      times: :integer « ...& stop after that many times
+        ;; ]
+        \breathe time attr 'times
+    ]
+
+    ;-----------------------------------
+    ; Private
+    ;-----------------------------------
+
+    ; (this one's either on or off: for anything else, see :dimmableLed)
+    glow: method [percent][
+        case percent [
+            0   -> \turn false
+            100 -> \turn true
+            any -> \board\needsWave \number
+        ]
+    ]
+    breathe: method [time times][ \board\needsWave \number ]
+]
+
+; one that Linux can dim (see: wave.art)
+define :dimmableLed is :led [
+    init: method [board number wave inverted lit][
+        \board: board
+        \number: number
+        \line: wave
+        \inverted?: inverted
+        \level: 0
+        \every: 0
+        \left: 0
+        \due: null
+        \pulsing?: false
+        \since: 0                               ; (pulsing: when it started)
+        \turn lit
+    ]
+
+    state: method [][
+        (contains? [0 100] \level)? -> super -> ~"|\level|%"
+    ]
+
+    active?: method [][
+        discard \opened
+        \level > 0
+    ]
+    turn: method [lit][ \glow (lit)? -> 100 -> 0 ]
+
+    ; (a thousand times a second: nobody's eyes are that fast)
+    glow: method [percent][
+        discard \opened
+        \level: percent
+        shown: (\inverted?)? -> 100 - percent -> percent
+        \line\shape shown * 10000 1000000
+    ]
+
+    alternate: method [time times][
+        \pulsing?: false
+        super time times
+    ]
+
+    breathe: method [time times][
+        \every: \board\span time
+        unless \every > 0 -> throw.as: gpioMisused ~"how often? A time, please: more than |time|"
+        \pulsing?: true
+        \left: times
+        \since: \board\now
+        \due: \since
+    ]
+
+    ; (pulsing: one step, 50 times a second)
+    news: method [][
+        unless \pulsing? -> return super
+        if \due? [
+            passed: \board\now - \since
+            (and? not? null? \left passed >= \every * \left ?? 0)? [
+                \due: null
+                \glow 0
+            ][
+                phase: (passed % \every) // \every
+                \glow 100 * 1 - abs 1 - 2 * phase
+                \due: \due + 20
+            ]
+        ]
+        []
+    ]
+
+    close: method [][
+        ;; description: « let go of this pin (nothing happens, if it's closed already)
+        if null? \line -> return ø
+        \line\close
+        \line: null
+    ]
 ]
 
 ; (one that beeps on its own, as soon as it's on)
@@ -65,7 +168,7 @@ define :buzzer is :led [
 ; one of the board's own: it's not on any pin, Linux takes care
 ; of it - & we set it through a couple of files
 define :ownLight is :led [
-    init: method [board name on?][
+    init: method [board name lit][
         \board: board
         \number: name
         \every: 0
@@ -79,15 +182,21 @@ define :ownLight is :led [
         shown: match.capture.once read ~"|\line|/trigger" {/\[(.+)\]/}
         \shown: (empty? shown)? -> "none" -> first shown
         \write "none" "trigger"
-        \turn on?
+        \turn lit
     ]
 
     others: method [][
-        join.with:", " map list "/sys/class/leds" 'path -> "'" ++ last split.path path
+        join.with:", " map list "/sys/class/leds" 'one -> "'" ++ last split.path one
     ]
 
+    glow: method [percent][
+        unless contains? [0 100] percent -> throw.as: gpioMisused "the board's own lights can't be dimmed"
+        \turn percent = 100
+    ]
+    breathe: method [time times][ \glow 50 ]
+
     active?: method [][ "0" <> strip read ~"|\opened|/brightness" ]
-    turn: method [on?][ \write (on?)? -> "1" -> "0" "brightness" ]
+    turn: method [lit][ \write (lit)? -> "1" -> "0" "brightness" ]
 
     write: method [text file][
         if throws? [ write text ~"|\opened|/|file|" ] ->
