@@ -148,8 +148,7 @@ define :writtenPin is :outputPin [
 
 define :inputPin is :openPin [
     init: method [board number chip inverted pull bounce][
-        \name: board\newName
-        \asked: #[]                             ; (the events somebody's asked for: so, listens to)
+        \asked: #[]                             ; (its events: those somebody's asked for)
         \buffer: board\gpiod\edgeEventBufferNew 16
         super board number chip #[
             lineSettingsSetDirection: board\gpiod\lineDirection\input
@@ -161,18 +160,24 @@ define :inputPin is :openPin [
     ]
 
     ; the event for something that may happen to it
-    ; - from now on, we'll let people know when it does
+    ; (a `.unique` one: each pin has its own)
     eventFor: method [what][
-        unless key? \asked what -> \asked\[what]: event ~"|\name|:|what|"
+        unless key? \asked what -> \asked\[what]: event.unique ~"|\kind|:|what|"
         \asked\[what]
     ]
 
-    ; ...& it has happened: the event to emit (if anybody cares)
-    eventsFor: method [what][
-        (key? \asked what)? -> @[\asked\[what]] -> []
+    ; does anybody care, if that happens?
+    wanted?: method [what][
+        and? -> key? \asked what
+             -> listening? \asked\[what]
     ]
 
-    listening?: method [][ not? empty? \asked ]
+    ; ...& it has happened: the event to emit
+    eventsFor: method [what][
+        (\wanted? what)? -> @[\asked\[what]] -> []
+    ]
+
+    listening?: method [][ some? keys \asked 'what -> \wanted? what ]
 
     news: method [][
         flatten.once map \fresh 'one ->

@@ -58,7 +58,7 @@ define :button is :inputPin [
 
     wentUp: method [][
         \since: \board\now
-        \coming: \holds
+        \coming: select \holds 'long -> \wanted? ~"held:|long|"
         \schedule
         super
     ]

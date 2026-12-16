@@ -19,7 +19,6 @@ define :board [
         \system: system
         \chips: #[]                    ; (those we've opened: by path)
         \main: null                    ; (the one with the header: we don't know yet)
-        \opened: 0                     ; (how many pins, so far)
     ]
 
     string: method [][ "<board>" ]
@@ -48,13 +47,6 @@ define :board [
         line: \gpiod\chipRequestLines chip about lines
         if null? line -> \refused numbers chip \errorCode
         line
-    ]
-
-    ; a name for its events, that no other pin has
-    ; (events go by name - & a pin may be closed, & then opened again)
-    newName: method [][
-        \opened: \opened + 1
-        ~"gpio:|\opened|"
     ]
 
     ; (the same chip, for all of its pins)
