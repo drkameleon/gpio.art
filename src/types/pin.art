@@ -1,0 +1,204 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/types/pin.art
+;===============================================
+
+; A pin: one we set - or one we read
+
+;---------------------------
+; Any of them
+;---------------------------
+
+define :openPin [
+    init: method [board number path ways][
+        \board: board
+        \number: number
+        \line: board\request number path ways
+        \due: null                             ; (when there'll be something to do - or: null)
+    ]
+
+    string: method [][
+        state: (null? \line)? -> "closed" -> \state
+        ~"<|\kind| |\number|: |state|>"
+    ]
+
+    kind: method [][ "pin" ]
+    state: method [][ (\active?)? -> "high" -> "low" ]
+
+    close: method [][
+        ;; description: « let go of this pin (nothing happens, if it's closed already)
+        if null? \line -> return null
+        release \line
+        \line: null
+    ]
+
+    ;-----------------------------------
+    ; Private
+    ;-----------------------------------
+
+    closed?: method [][ null? \line ]
+
+    ; (everybody goes through here: with a line that's
+    ; been closed, C wouldn't complain - it would crash)
+    opened: method [][
+        if null? \line -> throw.as: gpioMisused ~"pin |\number| is closed"
+        \line
+    ]
+
+    file: method [][ \board\gpiod\lineRequestGetFd \opened ]
+
+    active?: method [][
+        1 = \board\gpiod\lineRequestGetValue \opened \number
+    ]
+
+    ; could anything still happen, by itself?
+    busy?: method [][ or? \listening? not? null? \due ]
+    listening?: method [][ false ]
+
+    ; what's happened since the last time: the actions that have to run
+    news: method [][ [] ]
+
+    due?: method [][
+        and? -> not? null? \due
+             -> \due =< \board\now
+    ]
+]
+
+;---------------------------
+; Those we set
+;---------------------------
+
+define :outputPin is :openPin [
+    init: method [board number path inverted? on?][
+        \every: 0                               ; (blinking: how often)
+        \left: 0                                ; ...& how many times it still has to change
+        super board number path #[
+            lineSettingsSetDirection: board\gpiod\lineDirection\output
+            lineSettingsSetActiveLow: inverted?
+            lineSettingsSetOutputValue: (on?)? -> 1 -> 0
+        ]
+    ]
+
+    turn: method [on?][
+        discard \board\gpiod\lineRequestSetValue \opened \number (on?)? -> 1 -> 0
+    ]
+
+    ; (whatever it was doing, it's over)
+    settled: method [on?][
+        \due: null
+        \turn on?
+    ]
+
+    ; on & off, so many times (or: null - forever)
+    ; (it takes turns with everything else: while we `watch`)
+    alternate: method [time times][
+        \every: \board\span time
+        unless \every > 0 -> throw.as: gpioMisused ~"how often? A time, please: more than |time|"
+        \left: (null? times)? -> null -> 2 * times
+        \due: \board\now
+        \turn false
+    ]
+
+    news: method [][
+        if \due? [
+            (\left = 0)? [ \due: null ][
+                \turn not? \active?
+                \due: \due + \every
+                unless null? \left -> \left: \left - 1
+            ]
+        ]
+        []
+    ]
+]
+
+define :writtenPin is :outputPin [
+    high?: method [][
+        ;; description: « is it high?
+        ;; returns: :logical
+        \active?
+    ]
+
+    high: method [][
+        ;; description: « set it high: 3.3V
+        \settled true
+    ]
+
+    low: method [][
+        ;; description: « set it low: 0V
+        \settled false
+    ]
+
+    toggle: method [][
+        ;; description: « set it low if it's high, or high if it's low
+        \settled not? \active?
+    ]
+]
+
+;---------------------------
+; Those we read
+;---------------------------
+
+define :inputPin is :openPin [
+    init: method [board number path inverted? pull bounce][
+        \goingUp: []                            ; (what to do, when it happens)
+        \goingDown: []
+        \events: board\gpiod\edgeEventBufferNew 16
+        super board number path #[
+            lineSettingsSetDirection: board\gpiod\lineDirection\input
+            lineSettingsSetEdgeDetection: board\gpiod\lineEdge\both
+            lineSettingsSetActiveLow: inverted?
+            lineSettingsSetBias: board\gpiod\lineBias\[pull]
+            lineSettingsSetDebouncePeriodUs: 1000 * board\span bounce
+        ]
+    ]
+
+    listening?: method [][
+        or? not? empty? \goingUp not? empty? \goingDown
+    ]
+
+    news: method [][
+        flatten.once map \changes 'up? -> (up?)? -> \wentUp -> \wentDown
+    ]
+    wentUp: method [][ \goingUp ]
+    wentDown: method [][ \goingDown ]
+
+    ; what's happened to it, one by one: did it go up?
+    ; (nothing gets lost, while we're busy: Linux keeps them for us - the last few)
+    changes: method [][
+        gpiod: \board\gpiod
+        found: []
+        while [1 = gpiod\lineRequestWaitEdgeEvents \opened 0][
+            count: gpiod\lineRequestReadEdgeEvents \line \events 16
+            if count < 1 -> break
+            loop 0..count-1 'i ->
+                'found ++ gpiod\edgeEventType\risingEdge = gpiod\edgeEventGetEventType
+                                                           gpiod\edgeEventBufferGetEvent \events i
+        ]
+        found
+    ]
+]
+
+define :readPin is :inputPin [
+    high?: method [][
+        ;; description: « is it high?
+        ;; returns: :logical
+        \active?
+    ]
+
+    rises: method [action :block][
+        ;; description: « run given block, whenever it goes from low to high
+        \goingUp: \goingUp ++ @[action]
+    ]
+
+    falls: method [action :block][
+        ;; description: « run given block, whenever it goes from high to low
+        \goingDown: \goingDown ++ @[action]
+    ]
+]
