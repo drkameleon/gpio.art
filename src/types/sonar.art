@@ -1,0 +1,65 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/types/sonar.art
+;===============================================
+
+; Something that measures how far things are, with sound (HC-SR04):
+; we ask it to shout - & it tells us how long it took, for the echo
+
+define :sonar [
+    init: method [board trigger echo][
+        \board: board
+        \trigger: trigger
+        \echo: echo
+    ]
+
+    string: method [][ ~"<sonar |\trigger\number| & |\echo\number|>" ]
+
+    distance: method [][
+        ;; description: « how far is whatever's in front of it? (or null: there's nothing, up to 4 meters away)
+        ;; returns: :quantity :null
+        discard \echo\fresh                     ; (whatever came before: not for us)
+
+        \trigger\turn true
+        \trigger\turn false
+
+        ; (it keeps its pin high, until the echo's back: for at most 38 ms)
+        start: null
+        limit: 100 + \board\now
+        while [limit > \board\now][
+            \board\sleep @[\echo\file] max @[0 limit - \board\now]
+            loop \echo\fresh 'event [
+                [number up time]: event
+                when [
+                    up               -> start: time
+                    not? null? start -> return \far time - start
+                    any              -> []
+                ]
+            ]
+        ]
+        null
+    ]
+
+    close: method [][
+        ;; description: « let go of its pins
+        \trigger\close
+        \echo\close
+    ]
+
+    ;-----------------------------------
+    ; Private
+    ;-----------------------------------
+
+    ; there & back, at 343 meters per second
+    far: method [nanoseconds][
+        centimeters: (nanoseconds * 0.0000343) // 2
+        (centimeters > 400)? -> null -> (round.to: 1 centimeters) * 1`cm
+    ]
+]

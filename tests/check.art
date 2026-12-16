@@ -193,6 +193,30 @@ check "dial: not a whole step" empty? turns
 check "dial: as a string" "<dial 8 & 9: open>" = to :string knob2
 
 ;---------------------------
+; Sonars
+;---------------------------
+
+put 11 0
+eyes: sonar.chip: chip 10 11!
+
+; (the echo: a moment after we ask - & then, for given milliseconds)
+echo: function [time][
+    execute.async ~"sleep 0.02; echo 1 > |mockups|/|name|/11; sleep |time // 1000|; echo 0 > |mockups|/|name|/11"
+]
+discard echo 10
+far: eyes\distance
+check ~"sonar: distance (|far|, for an echo of 10 ms & something)" and? -> quantity? far
+                                                                      -> between? far 171`cm 300`cm
+pause 50
+discard echo 30
+check "sonar: too far" null? eyes\distance
+pause 50
+check "sonar: no echo at all" null? eyes\distance
+check "sonar: as a string" "<sonar 10 & 11>" = to :string eyes
+eyes\close
+check "sonar: closed" fails? gpioMisused [ eyes\distance ]
+
+;---------------------------
 ; When something goes wrong
 ;---------------------------
 

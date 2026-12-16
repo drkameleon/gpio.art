@@ -165,9 +165,10 @@ define :inputPin is :openPin [
     ]
 
     news: method [][
-        flatten.once map \board\happened \opened \events 'one ->
+        flatten.once map \fresh 'one ->
             (one\1)? -> \wentUp -> \wentDown
     ]
+    fresh: method [][ \board\happened \opened \events ]
     wentUp: method [][ \goingUp ]
     wentDown: method [][ \goingDown ]
 ]
