@@ -73,9 +73,17 @@ export module [
     ; we can dim as well, if Linux knows how to
     lightOn: method [pin chip inverted lit][
         wave: (null? chip)? -> \board\waveOn pin -> null
-        \watcher\keep (null? wave)?
+        (null? wave)?
             -> to :led [\board pin chip inverted lit]
             -> to :dimmableLed [\board pin wave inverted lit]
+    ]
+
+    ; ...& three of them, for `led.rgb`
+    partsOn: method [pins chip inverted][
+        unless and? -> block? pins
+                    -> 3 = size select pins 'pin -> integer? pin ->
+            throw.as: gpioMisused "`led.rgb` takes three pins: [red green blue] (or @[...], if they're in variables)"
+        map pins 'pin -> \lightOn pin chip inverted false
     ]
 
     ; (only set *after* the block has run)
@@ -85,9 +93,10 @@ export module [
     ; Public
     ;---------------------------
 
-    led: method.public [pin :integer :literal][
+    led: method.public [pin :integer :literal :block][
         ;; description: « an LED on given pin: `on`, `off`, `toggle`, `blink`, `dim`, `pulse`... (or, with a name, one of the board's own: e.g. 'ACT)
         ;; options: [
+        ;;      rgb: :logical « it's three in one - on given pins, [red green blue]: so, it has a `color`, too
         ;;      lit: :logical « on, from the start
         ;;      inverted: :logical « it's on when the pin is low
         ;;      chip: :string « it's on that chip (default: the one with the header's pins)
@@ -98,10 +107,14 @@ export module [
         ;;      light\on
         ;;      pause 1`s
         ;;      light\off
+        ;;
+        ;;      lamp: led.rgb [17 22 18]!
+        ;;      lamp\color #orange
         ;; }
-        [lit inverted chip]: @[(attr 'lit) ?? false, (attr 'inverted) ?? false, attr 'chip]
+        [rgb lit inverted chip]: @[(attr 'rgb) ?? false, (attr 'lit) ?? false, (attr 'inverted) ?? false, attr 'chip]
         if literal? pin -> return \watcher\keep to :ownLight [\board pin lit]
-        \lightOn pin chip inverted lit
+        if rgb -> return \watcher\keep to :rgbLed [\board \partsOn pin chip inverted lit]
+        \watcher\keep \lightOn pin chip inverted lit
     ]
 
     buzzer: method.public [pin :integer][
@@ -118,24 +131,6 @@ export module [
         ;; }
         [inverted chip]: @[(attr 'inverted) ?? false, attr 'chip]
         \watcher\keep to :buzzer [\board pin chip inverted false]
-    ]
-
-    rgbLed: method.public [red :integer green :integer blue :integer][
-        ;; description: « an LED of any color: `color`, `on`, `off` (it needs Linux's PWM on all three of its pins, for anything but the simplest colors)
-        ;; options: [
-        ;;      inverted: :logical « it's on when its pins are low (common anode)
-        ;; ]
-        ;; returns: :rgbLed
-        ;; example: {
-        ;;      lamp: rgbLed 17 22 27!
-        ;;      lamp\color #orange
-        ;; }
-        inverted: (attr 'inverted) ?? false
-        to :rgbLed [
-            \lightOn red null inverted false
-            \lightOn green null inverted false
-            \lightOn blue null inverted false
-        ]
     ]
 
     motor: method.public [ahead :integer back :integer][

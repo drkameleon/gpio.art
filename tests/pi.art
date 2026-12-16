@@ -130,15 +130,39 @@ wheel\close
 ; Colored LEDs
 ;---------------------------
 
-lamp: rgbLed 13 18 19!
+lamp: led.rgb [13 18 19]!
 lamp\color #FF8000
 took: high 18
-check ~"rgbLed: orange (|took|)" and? up? 13 and? about? took 502 not? up? 19
-lamp\on
-check "rgbLed: on" and? up? 13 and? up? 18 up? 19
+check ~"led.rgb: orange (|took|)" and? up? 13 and? about? took 502 not? up? 19
 lamp\off
-check "rgbLed: off" not? or? up? 13 or? up? 18 up? 19
-print lamp
+check "led.rgb: off" not? or? up? 13 or? up? 18 up? 19
+lamp\on
+took: high 18
+check ~"led.rgb: on - same color as before (|took|)" and? up? 13 and? about? took 502 not? up? 19
+lamp\dim 50
+took: high 18
+check ~"led.rgb: dim 50 (|took|)" about? took 251
+check "led.rgb: as a string" "<led 13 18 19: 50%>" = to :string lamp
+lamp\pulse.times: 1 100
+lamp\blink.times: 2 20
+watch
+check "led.rgb: blink & pulse, they end" not? lamp\on?
+lamp\color #white
+check "led.rgb: white" and? up? 13 and? up? 18 up? 19
+lamp\toggle
+check "led.rgb: toggle" not? or? up? 13 or? up? 18 up? 19
 lamp\close
+lamp\close
+check "led.rgb: closed" fails? gpioMisused [ lamp\on ]
+
+simple: led.rgb [17 22 27]!
+simple\color #yellow
+check "led.rgb, no PWM: simple colors are fine" and? up? 17 and? up? 22 not? up? 27
+check "led.rgb, no PWM: the rest, an error" fails? gpioFailed [ simple\color #orange ]
+check "led.rgb, no PWM: pulse, too" fails? gpioFailed [ simple\pulse 100 ]
+simple\close
+check "led.rgb, two pins: an error" fails? gpioMisused [ led.rgb [17 22] ]
+check "led.rgb, one busy: an error" fails? gpioBusy [ led.rgb [17 22 17] ]
+check "...& the others are free again" not? fails? gpioBusy [ led.rgb [17 22 27] ]
 
 print "\nEverything's fine!"

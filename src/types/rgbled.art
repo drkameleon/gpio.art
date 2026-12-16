@@ -11,46 +11,63 @@
 ;===============================================
 
 ; An LED with a red, a green & a blue one inside:
-; mix them - & it's any color
+; mix them - & it's any color. Other than that,
+; it's an LED like the rest
 
-define :rgbLed [
-    init: method [red green blue][
-        \parts: @[red green blue]
-    ]
+import ./"led.art"
 
-    string: method [][
-        levels: map \parts 'part -> to :string part
-        "<rgbLed: " ++ (join.with:" " levels) ++ ">"
+define :rgbLed is :dimmableLed [
+    init: method [board parts lit][
+        \board: board
+        \number: join.with:" " map parts 'part -> to :string part\number
+        \parts: parts
+        \mix: [100 100 100]                     ; (how much of each one: white)
+        \line: true                             ; (its parts have the real ones)
+        \level: 0
+        \every: 0
+        \left: 0
+        \due: null
+        \pulsing?: false
+        \since: 0
+        \turn lit
     ]
 
     color: method [tint :color][
         ;; description: « turn it on, in given color
-        mix: extract tint
-        loop.with:'i @[mix\red mix\green mix\blue] 'share ->
-            \part i (share * 100) // 255
-    ]
-
-    on: method [][
-        ;; description: « turn it on: white
-        \color #white
-    ]
-
-    off: method [][
-        ;; description: « turn it off
-        \color #black
-    ]
-
-    close: method [][
-        ;; description: « let go of its pins
-        loop \parts 'one -> one\close
+        shares: extract tint
+        mix: map @[shares\red shares\green shares\blue] 'share -> (share * 100) // 255
+        \due: null
+        (zero? max mix)? -> \glow 0             ; (black: that's just off)
+                         [
+            \mix: mix
+            \glow 100
+        ]
     ]
 
     ;-----------------------------------
     ; Private
     ;-----------------------------------
 
-    part: method [which percent][
-        one: \parts\[which]!
-        one\dim (contains? [0.0 100.0] percent)? -> to :integer percent -> percent
+    glow: method [percent][
+        discard \opened
+        \level: percent
+        loop.with:'i \mix 'share -> \shine i (share * percent) // 100
+    ]
+
+    ; (0 & 100: these, any pin can do)
+    shine: method [which percent][
+        part: \parts\[which]!
+        part\dim (contains? [0.0 100.0] percent)? -> to :integer percent -> percent
+    ]
+
+    breathe: method [time times][
+        loop \parts 'part -> unless is? :dimmableLed part -> \board\needsWave part\number
+        super time times
+    ]
+
+    close: method [][
+        ;; description: « let go of its pins (nothing happens, if it's closed already)
+        loop \parts 'part -> part\close
+        \line: null
     ]
 ]
