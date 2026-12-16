@@ -1,0 +1,87 @@
+name: "CI"
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'LICENSE'
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - 'LICENSE'
+      - '**.md'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # (no Raspberry Pi here: but Linux can pretend it has some pins.
+  # For what only a real one can do: tests/pi.art)
+  Test:
+    name: "Every word & example"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: "Setup Arturo"
+        uses: arturo-lang/setup-arturo@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "Checkout"
+        uses: actions/checkout@v6
+
+      - name: "Install the package"
+        run: sudo env "PATH=$PATH" "$(which arturo)" tests/install.art
+
+      - name: "Install libgpiod"
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgpiod3
+
+      - name: "Have some pins"
+        run: |
+          sudo modprobe -n gpio-sim || sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          sudo sh tests/pretend.sh
+          ls -l /dev/gpiochip*
+
+      - name: "Check every word"
+        run: sudo env "PATH=$PATH" "$(which arturo)" tests/check.art
+
+      - name: "Run every example"
+        run: sudo env "PATH=$PATH" "$(which arturo)" tests/examples.art
+
+  # libgpiod isn't there - or it's version 1 (that's all Ubuntu
+  # 24.04 has): a proper error, that says what to do
+  Missing:
+    name: "No libgpiod · ${{ matrix.package }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ['none', 'libgpiod2']
+    steps:
+      - name: "Setup Arturo"
+        uses: arturo-lang/setup-arturo@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "Checkout"
+        uses: actions/checkout@v6
+
+      - name: "Install an old libgpiod"
+        if: matrix.package != 'none'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ${{ matrix.package }}
+
+      - name: "Without the right libgpiod"
+        run: |
+          arturo tests/install.art
+          arturo tests/missing.art
