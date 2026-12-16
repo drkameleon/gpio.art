@@ -70,7 +70,7 @@ That's it: a button that turns a light on & off.
 
 #### Get libgpiod
 
-You'll need a 64-bit system & libgpiod, version **2** or newer:
+You'll need Arturo **0.11.1** (or newer), a 64-bit system - & libgpiod, version **2** (or newer):
 
 | System | How |
 |---|---|
@@ -159,14 +159,14 @@ They're handled one at a time, in the order they happened: if a handler takes a 
 Saying *what* to do when a button is pressed - or telling a light to `blink` - returns right away. It all happens while we `watch`, which goes on until:
 
 - there's a `stop`
-- or there's nothing left that could ever happen (e.g. a light was supposed to blink 3 times - and it did)
+- or there's nothing left that could ever happen (e.g. a light was supposed to blink 3 times - and it did. Or nobody's listening anymore: it was `on.once` - & it's been)
 
 ```arturo
 light\blink.times: 3 200        ; 200 ms on, 200 ms off
 watch                           ; ...& once that's over, we go on
 
-on knob\pressed -> stop
-watch                           ; "press any key to continue"
+on.once knob\pressed -> print "let's go!"
+watch                           ; ...until somebody presses it
 ```
 
 And for a limited time: `watchFor 10`s`.
@@ -292,8 +292,6 @@ print gpiod\chipInfoGetNumLines about       ; 54
 
 The only ones missing are those that close or free something: that happens on its own (or right away, with `release`).
 
-(`import "gpio/native"` needs Arturo 0.11.1 - or newer)
-
 #### When something goes wrong
 
 Every error is one of these - and they're all there, as soon as you `import 'gpio`:
@@ -326,7 +324,7 @@ They're all in [`examples`](examples):
 | `06-safe.art` | three numbers - & if they're the right ones, it opens | a rotary encoder, a servo, a buzzer - with PWM |
 | `07-robot.art` | goes wherever it wants, without bumping into things | 2 motors, a distance sensor, a button |
 | `08-watering.art` | waters your plants, when they need it | a soil sensor, a pump (with a relay) |
-| `09-native.art` | every pin on the header, with nothing but libgpiod | nothing (but Arturo 0.11.1) |
+| `09-native.art` | every pin on the header, with nothing but libgpiod | nothing |
 
 (with each LED: a resistor, around 330 ohm)
 

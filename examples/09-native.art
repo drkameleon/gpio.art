@@ -1,8 +1,6 @@
 ;===============================================
 ; libgpiod, as it is: every pin on
 ; the header - & what it's doing
-;
-; (needs Arturo 0.11.1 - or newer)
 ;===============================================
 
 import "gpio/native"!
