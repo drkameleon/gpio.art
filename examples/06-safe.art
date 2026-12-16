@@ -22,10 +22,10 @@ number: 0
 picked: []
 bolt\turn 0
 
-knob\clockwise [ number: (number + 1) % 10  print number ]
-knob\counterclockwise [ number: (number + 9) % 10  print number ]
+on knob\clockwise [ number: (number + 1) % 10  print number ]
+on knob\counterclockwise [ number: (number + 9) % 10  print number ]
 
-enter\pressed [
+on enter\pressed [
     'picked ++ number
     print ["So far:" picked]
 

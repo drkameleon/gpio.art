@@ -63,7 +63,7 @@ define :openPin [
     busy?: method [][ or? \listening? not? null? \due ]
     listening?: method [][ false ]
 
-    ; what's happened since the last time: the actions that have to run
+    ; what's happened since the last time: the events to emit
     news: method [][ [] ]
 
     due?: method [][
@@ -148,9 +148,9 @@ define :writtenPin is :outputPin [
 
 define :inputPin is :openPin [
     init: method [board number chip inverted pull bounce][
-        \goingUp: []                            ; (what to do, when it happens)
-        \goingDown: []
-        \events: board\gpiod\edgeEventBufferNew 16
+        \name: board\newName
+        \asked: #[]                             ; (the events somebody's asked for: so, listens to)
+        \buffer: board\gpiod\edgeEventBufferNew 16
         super board number chip #[
             lineSettingsSetDirection: board\gpiod\lineDirection\input
             lineSettingsSetEdgeDetection: board\gpiod\lineEdge\both
@@ -160,17 +160,27 @@ define :inputPin is :openPin [
         ]
     ]
 
-    listening?: method [][
-        or? not? empty? \goingUp not? empty? \goingDown
+    ; the event for something that may happen to it
+    ; - from now on, we'll let people know when it does
+    eventFor: method [what][
+        unless key? \asked what -> \asked\[what]: event ~"|\name|:|what|"
+        \asked\[what]
     ]
+
+    ; ...& it has happened: the event to emit (if anybody cares)
+    eventsFor: method [what][
+        (key? \asked what)? -> @[\asked\[what]] -> []
+    ]
+
+    listening?: method [][ not? empty? \asked ]
 
     news: method [][
         flatten.once map \fresh 'one ->
             (one\1)? -> \wentUp -> \wentDown
     ]
-    fresh: method [][ \board\happened \opened \events ]
-    wentUp: method [][ \goingUp ]
-    wentDown: method [][ \goingDown ]
+    fresh: method [][ \board\happened \opened \buffer ]
+    wentUp: method [][ \eventsFor "up" ]
+    wentDown: method [][ \eventsFor "down" ]
 ]
 
 define :readPin is :inputPin [
@@ -180,13 +190,15 @@ define :readPin is :inputPin [
         \active?
     ]
 
-    rises: method [action :block][
-        ;; description: « run given block, whenever it goes from low to high
-        \goingUp: \goingUp ++ @[action]
+    rises: method [][
+        ;; description: « the event for when it goes from low to high
+        ;; returns: :event
+        \eventFor "up"
     ]
 
-    falls: method [action :block][
-        ;; description: « run given block, whenever it goes from high to low
-        \goingDown: \goingDown ++ @[action]
+    falls: method [][
+        ;; description: « the event for when it goes from high to low
+        ;; returns: :event
+        \eventFor "down"
     ]
 ]

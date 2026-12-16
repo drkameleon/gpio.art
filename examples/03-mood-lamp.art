@@ -21,16 +21,16 @@ shine: function [][
     lamp\color to.hsl :color @[hue 1.0 0.5]
 ]!
 
-knob\clockwise [
+on knob\clockwise [
     hue: (hue + 10) % 360
     shine
 ]
-knob\counterclockwise [
+on knob\counterclockwise [
     hue: (hue + 350) % 360
     shine
 ]
-top\pressed -> lamp\toggle
-top\held -> lamp\pulse 3`s
+on top\pressed -> lamp\toggle
+on top\held 1`s -> lamp\pulse 3`s
 
 shine
 watch

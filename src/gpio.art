@@ -166,7 +166,7 @@ export module [
     ]
 
     button: method.public [pin :integer][
-        ;; description: « a button between given pin & ground: `pressed?` - & what to do when it's `pressed`, `released` or `held`
+        ;; description: « a button between given pin & ground: `pressed?` - & the events for when it's `pressed`, `released` or `held`
         ;; options: [
         ;;      down: :logical « it's between the pin & 3.3V, instead
         ;;      bounce: :integer :quantity « ignore anything shorter than that, in milliseconds: no button is perfect (default: 10)
@@ -175,7 +175,7 @@ export module [
         ;; returns: :button
         ;; example: {
         ;;      knob: button 27!
-        ;;      knob\pressed -> print "hello!"
+        ;;      on knob\pressed -> print "hello!"
         ;;      watch
         ;; }
         [down? bounce chip]: @[(attr 'down) ?? false, (attr 'bounce) ?? 10, attr 'chip]
@@ -183,7 +183,7 @@ export module [
     ]
 
     dial: method.public [one :integer other :integer][
-        ;; description: « a knob that turns, for as long as you like (a "rotary encoder"), on given pins - CLK & DT: what to do, when it's turned `clockwise` or `counterclockwise`
+        ;; description: « a knob that turns, for as long as you like (a "rotary encoder"), on given pins - CLK & DT: the events for when it's turned `clockwise` or `counterclockwise`
         ;; options: [
         ;;      chip: :string « it's on that chip (default: the one with the header's pins)
         ;; ]
@@ -191,8 +191,8 @@ export module [
         ;; example: {
         ;;      volume: 5
         ;;      knob: dial 5 6!
-        ;;      knob\clockwise [ volume: volume + 1 ]
-        ;;      knob\counterclockwise [ volume: volume - 1 ]
+        ;;      on knob\clockwise [ volume: volume + 1 ]
+        ;;      on knob\counterclockwise [ volume: volume - 1 ]
         ;;      watch
         ;; }
         \watcher\keep to :dial [\board one other attr 'chip]
@@ -217,7 +217,7 @@ export module [
     ]
 
     pin: method.public [number :integer][
-        ;; description: « given pin, as it is - for anything else: to read it (is it `high?` - & what to do when it `rises` or `falls`), or - with .output - to set it: `high`, `low`, `toggle`
+        ;; description: « given pin, as it is - for anything else: to read it (is it `high?` - & the events for when it `rises` or `falls`), or - with .output - to set it: `high`, `low`, `toggle`
         ;; options: [
         ;;      output: :logical « we set it
         ;;      high: :logical « along with .output: high, from the start
@@ -247,17 +247,19 @@ export module [
         \watcher\keep to :readPin [\board number chip false pull (key? options 'bounce)? -> options\bounce -> 0]
     ]
 
+    ; (`pause` is when handlers run: right here, & not in a method of
+    ; its own - so, their variables are those of whoever's watching)
     watch: method.public.inline [][
-        ;; description: « keep an eye on every pin, & do what there is to do - until there's a `stop`, or nothing left that could happen
+        ;; description: « keep an eye on every pin, & emit their events - until there's a `stop`, or nothing left that could happen
         ;; example: {
         ;;      light: led 17!
         ;;      knob: button 27!
         ;;
-        ;;      knob\pressed -> light\toggle
+        ;;      on knob\pressed -> light\toggle
         ;;      watch
         ;; }
         \watcher\start null
-        \failure: try [ while [\watcher\next? \board] [ discard array \watcher\action ] ]
+        \failure: try [ while [\watcher\more? \board] [ pause 0 ] ]
         \watcher\finish
         if error? \failure -> throw \failure
     ]
@@ -270,7 +272,7 @@ export module [
         ;;      watchFor 10`s
         ;; }
         \watcher\start \board\span _time
-        \failure: try [ while [\watcher\next? \board] [ discard array \watcher\action ] ]
+        \failure: try [ while [\watcher\more? \board] [ pause 0 ] ]
         \watcher\finish
         if error? \failure -> throw \failure
     ]
@@ -278,7 +280,7 @@ export module [
     stop: method.public [][
         ;; description: « stop watching
         ;; example: {
-        ;;      knob\held -> stop
+        ;;      on knob\held 2`s -> stop
         ;; }
         \watcher\stop
     ]

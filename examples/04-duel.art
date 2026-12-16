@@ -16,8 +16,8 @@ left: button 27!
 right: button 16!
 
 fastest: null
-left\pressed [ fastest: "left"  stop ]
-right\pressed [ fastest: "right"  stop ]
+on left\pressed [ fastest: "left"  stop ]
+on right\pressed [ fastest: "right"  stop ]
 
 score: #[left: 0 right: 0]
 
