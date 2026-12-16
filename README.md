@@ -30,7 +30,6 @@
 * [Examples](#examples)
 * [Reference](#reference)
    - [led](#led)
-   - [rgbLed](#rgbled)
    - [buzzer](#buzzer)
    - [motor](#motor)
    - [servo](#servo)
@@ -172,9 +171,12 @@ If you forget, the error will tell you. ;-)
 With three of those pins, & an LED that has three in one, you can have any color:
 
 ```arturo
-lamp: rgbLed 17 22 18!
+lamp: led.rgb [17 22 18]!
 lamp\color #orange
+lamp\dim 50
 ```
+
+(other than that, it's an LED like the rest: it can `blink`, `pulse`...)
 
 #### Moving things
 
@@ -305,13 +307,14 @@ They're all in [`examples`](examples):
 An LED on given pin - or, with a name, one of the board's own (e.g. `'ACT`).
 
 <pre>
-<b>led</b> <ins>pin</ins> <i>:integer</i> <i>:literal</i>
+<b>led</b> <ins>pin</ins> <i>:integer</i> <i>:literal</i> <i>:block</i>
 </pre>
 
 | Option | Type | Description |
 |---|---|---|
+| `.rgb` | *:logical* | it's three in one, on given pins: `led.rgb [17 22 18]` (red, green & blue) |
 | `.lit` | *:logical* | on, from the start |
-| `.inverted` | *:logical* | it's on when the pin is low |
+| `.inverted` | *:logical* | it's on when the pin is low (with `.rgb`: "common anode") |
 | `.chip` | *:string* | it's on that chip, e.g. `"/dev/gpiochip1"` (default: the one with the header's pins) |
 
 | And then | |
@@ -322,29 +325,10 @@ An LED on given pin - or, with a name, one of the board's own (e.g. `'ACT`).
 | `light\blink 500` | so long on, so long off, again and again (in milliseconds - or e.g. `` 2`s ``)<br>`.times: 3` - & stop after that many times |
 | `light\dim 30` | turn it on, but not all the way: from 0 (off) to 100 (on) - [with PWM](#dimming-things) |
 | `` light\pulse 3`s `` | slowly on & slowly off, again and again: each time, for so long - with PWM<br>`.times: 3` - & stop after that many times |
+| `lamp\color #orange` | turn it on, in given color (with `.rgb` - & with PWM on all three pins, for anything but the simplest colors) |
 | `light\close` | let go of it |
 
 (the board's own lights can't be dimmed)
-
-#### rgbLed
-
-An LED of any color, on given pins - with PWM on all three of them, for anything but the simplest colors.
-
-<pre>
-<b>rgbLed</b> <ins>red</ins> <i>:integer</i>
-       <ins>green</ins> <i>:integer</i>
-       <ins>blue</ins> <i>:integer</i>
-</pre>
-
-| Option | Type | Description |
-|---|---|---|
-| `.inverted` | *:logical* | it's on when its pins are low ("common anode") |
-
-| And then | |
-|---|---|
-| `lamp\color #orange` | turn it on, in given color |
-| `lamp\on`, `lamp\off` | turn it on (white) - or off |
-| `lamp\close` | let go of its pins |
 
 #### buzzer
 
