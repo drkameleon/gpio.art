@@ -1,0 +1,76 @@
+;===============================================
+; What can only be tried on a real Raspberry
+; Pi: Linux's PWM - measured, on the pins
+; themselves (nothing has to be connected)
+;
+;   sudo arturo tests/pi.art
+;===============================================
+
+import 'gpio!
+
+check: function [what :string ok :logical][
+    unless ok -> panic.unstyled ~"✘ |what|"
+    print ~"✔ |what|"
+]
+
+fails?: function [kind :errorKind action :block][
+    err: try [ do action ]
+    and? -> error? err
+         -> err\kind = kind
+]
+
+; have Linux take care of given pins
+loop [13 18 19] 'number ->
+    unless contains? execute "dtoverlay -l" ~"gpio=|number|" ->
+        discard execute ~"dtoverlay pwm-gpio gpio=|number|"
+pause 500
+
+; how long is given pin high, in microseconds? (the median of what we see)
+high: function [number][
+    seen: split.lines execute ~"timeout 1 pinctrl poll |number|"
+    times: []
+    loop.with:'i seen 'line ->
+        if and? -> contains? line ": hi"
+                -> i < (size seen) - 1 ->
+            'times ++ to :integer first match seen\[i+1] {/\d+/}
+    (empty? times)? -> 0 -> median times
+]
+about?: function [value target][ between? value target * 0.85 target * 1.15 ]
+
+;---------------------------
+; LEDs
+;---------------------------
+
+light: led 18!
+light\dim 30
+took: high 18
+check ~"dim 30: on for 300 us, every ms (|took|)" about? took 300
+check "dim: as a string" "<led 18: 30%>" = to :string light
+light\dim 75
+took: high 18
+check ~"dim 75: for 750 us (|took|)" about? took 750
+light\on
+check "on: all the way" and? light\on? contains? execute "pinctrl get 18" "hi"
+light\off
+check "off" and? not? light\on? contains? execute "pinctrl get 18" "lo"
+
+light\pulse.times: 2 200
+watch
+check "pulse.times: it ends - off" not? light\on?
+light\blink.times: 2 20
+watch
+check "blink: that too" not? light\on?
+check "dim 101: an error" fails? gpioMisused [ light\dim 101 ]
+light\close
+check "closed: an error" fails? gpioMisused [ light\on ]
+
+plain: led 17!
+plain\dim 100
+check "no PWM: 100 is fine" plain\on?
+plain\dim 0
+check "no PWM: 0, too" not? plain\on?
+err: try [ plain\dim 50 ]
+check "no PWM: anything else, an error that says what to do" and? err\kind = gpioFailed contains? err\message "dtoverlay pwm-gpio gpio=17"
+plain\close
+
+print "\nEverything's fine!"
