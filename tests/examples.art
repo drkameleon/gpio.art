@@ -58,8 +58,6 @@ unless exists? "/sys/class/leds/ACT" ->
     missing\["01-morse"]: "the board has no light of its own"
 unless dimming? ->
     loop ["03-mood-lamp" "06-safe"] 'name -> missing\[name]: "no PWM"
-unless sys\version > 0.11.0 ->
-    missing\["09-native"]: "needs Arturo 0.11.1"
 
 ;---------------------------
 ; Here we go
