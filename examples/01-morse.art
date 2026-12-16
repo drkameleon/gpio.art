@@ -2,7 +2,7 @@
 ; Say something, in Morse code - with
 ; the board's own light
 ;
-;   sudo arturo examples/02-morse.art "hello"
+;   sudo arturo examples/01-morse.art "hello"
 ;===============================================
 
 import 'gpio!

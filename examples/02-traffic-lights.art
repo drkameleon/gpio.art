@@ -1,9 +1,10 @@
 ;===============================================
-; Traffic lights: green, until
-; somebody wants to cross
+; Traffic lights: green, until somebody
+; wants to cross - & ticking, while they do
 ;
-; (LEDs on pins 17, 22 & 5, a button
-; between pin 27 & ground)
+;   LEDs (red, yellow, green)   17, 22, 5
+;   a button                    27
+;   a buzzer                    4
 ;===============================================
 
 import 'gpio!
@@ -12,6 +13,7 @@ red: led 17!
 yellow: led 22!
 green: led.lit 5!
 crossing: button 27!
+ticker: buzzer 4!
 
 crossing\pressed [
     print "Somebody's waiting..."
@@ -24,7 +26,12 @@ crossing\pressed [
     yellow\off
     red\on
     print "Go!"
-    pause 5`s
+    loop 1..10 'i [
+        ticker\on
+        pause 50
+        ticker\off
+        pause 450
+    ]
 
     red\off
     green\on

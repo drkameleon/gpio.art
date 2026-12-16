@@ -1,0 +1,36 @@
+;===============================================
+; A lamp of any color: turn the knob to change
+; it, press it to switch it on & off - or keep it
+; pressed, & the lamp will breathe
+;
+;   an RGB LED                  12, 13, 19 (with PWM)
+;   a rotary encoder            5 (CLK), 6 (DT), 27 (SW)
+;
+; (PWM: sudo dtoverlay pwm-gpio gpio=12 - & the
+; same for 13 & 19)
+;===============================================
+
+import 'gpio!
+
+lamp: led.rgb [12 13 19]!
+knob: dial 5 6!
+top: button 27!
+
+hue: 30
+shine: function [][
+    lamp\color to.hsl :color @[hue 1.0 0.5]
+]!
+
+knob\clockwise [
+    hue: (hue + 10) % 360
+    shine
+]
+knob\counterclockwise [
+    hue: (hue + 350) % 360
+    shine
+]
+top\pressed -> lamp\toggle
+top\held -> lamp\pulse 3`s
+
+shine
+watch

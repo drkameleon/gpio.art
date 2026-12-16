@@ -1,0 +1,42 @@
+;===============================================
+; A little robot that goes wherever it
+; wants - but doesn't bump into things
+;
+;   two motors (& their driver)  23 & 24, 25 & 8
+;   a distance sensor (HC-SR04)  20 (trigger), 21 (echo)
+;   a button, to stop it         27
+;
+; (that sensor answers with 5V: so, through
+; two resistors - or it'd damage your Pi)
+;===============================================
+
+import 'gpio!
+
+left: motor 23 24!
+right: motor 25 8!
+eyes: sonar 20 21!
+stopper: button 27!
+
+while [not? stopper\pressed?][
+    far: eyes\distance
+
+    (and? -> not? null? far
+          -> far < 20`cm)? [
+        print ["Something's there, at" far]
+
+        ; back off - & turn around
+        left\backward
+        right\backward
+        pause 500
+        left\forward
+        pause 400
+    ][
+        left\forward
+        right\forward
+    ]
+    pause 100
+]
+
+; (or they'd go on, even after we're done)
+left\close
+right\close
