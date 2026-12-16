@@ -26,17 +26,18 @@ define :wave [
         ; (if somebody left it there, it's ours now)
         unless exists? \folder [
             write "0" \chip ++ "/export"
-            \ready
+            unless \ready? ->
+                throw.as: gpioFailed "Linux won't let us use this pin's PWM: is your user in the `gpio` group?"
         ]
     ]
 
     ; (it takes a moment, until we're allowed to use it)
-    ready: method [][
+    ready?: method [][
         loop 1..50 'i [
-            unless throws? [ write "0" \folder ++ "/duty_cycle" ] -> return ø
+            unless throws? [ write "0" \folder ++ "/duty_cycle" ] -> return true
             pause 20
         ]
-        throw.as: gpioFailed "Linux won't let us use this pin's PWM: is your user in the `gpio` group?"
+        false
     ]
 
     ; so long on, every so often (both of them: in nanoseconds)

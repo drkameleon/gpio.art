@@ -34,9 +34,10 @@ define :openPin [
 
     close: method [][
         ;; description: « let go of this pin (nothing happens, if it's closed already)
-        if null? \line -> return null
-        release \line
-        \line: null
+        unless null? \line [
+            release \line
+            \line: null
+        ]
     ]
 
     ;-----------------------------------

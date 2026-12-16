@@ -107,10 +107,10 @@ define :dimmableLed is :led [
 
     ; (a thousand times a second: nobody's eyes are that fast)
     glow: method [percent][
-        discard \opened
+        wave: \opened!
         \level: percent
         shown: (\inverted?)? -> 100 - percent -> percent
-        \line\shape shown * 10000 1000000
+        wave\shape shown * 10000 1000000
     ]
 
     alternate: method [time times][
@@ -146,9 +146,11 @@ define :dimmableLed is :led [
 
     close: method [][
         ;; description: « let go of this pin (nothing happens, if it's closed already)
-        if null? \line -> return ø
-        \line\close
-        \line: null
+        unless null? \line [
+            wave: \line!
+            wave\close
+            \line: null
+        ]
     ]
 ]
 
@@ -205,8 +207,9 @@ define :ownLight is :led [
 
     close: method [][
         ;; description: « let go of this light: it's back to what it was showing before
-        if null? \line -> return null
-        \write \shown "trigger"
-        \line: null
+        unless null? \line [
+            \write \shown "trigger"
+            \line: null
+        ]
     ]
 ]
