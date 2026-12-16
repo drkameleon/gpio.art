@@ -126,4 +126,19 @@ check "motor: go 200, an error" fails? gpioMisused [ wheel\go 200 ]
 wheel\close
 wheel\close
 
+;---------------------------
+; Colored LEDs
+;---------------------------
+
+lamp: rgbLed 13 18 19!
+lamp\color #FF8000
+took: high 18
+check ~"rgbLed: orange (|took|)" and? up? 13 and? about? took 502 not? up? 19
+lamp\on
+check "rgbLed: on" and? up? 13 and? up? 18 up? 19
+lamp\off
+check "rgbLed: off" not? or? up? 13 or? up? 18 up? 19
+print lamp
+lamp\close
+
 print "\nEverything's fine!"

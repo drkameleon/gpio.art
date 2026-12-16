@@ -1,0 +1,56 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/types/rgbled.art
+;===============================================
+
+; An LED with a red, a green & a blue one inside:
+; mix them - & it's any color
+
+define :rgbLed [
+    init: method [red green blue][
+        \parts: @[red green blue]
+    ]
+
+    string: method [][
+        levels: map \parts 'part -> to :string part
+        "<rgbLed: " ++ (join.with:" " levels) ++ ">"
+    ]
+
+    color: method [tint :color][
+        ;; description: « turn it on, in given color
+        mix: extract tint
+        loop.with:'i @[mix\red mix\green mix\blue] 'share ->
+            \part i (share * 100) // 255
+    ]
+
+    on: method [][
+        ;; description: « turn it on: white
+        \color #white
+    ]
+
+    off: method [][
+        ;; description: « turn it off
+        \color #black
+    ]
+
+    close: method [][
+        ;; description: « let go of its pins
+        loop \parts 'one -> one\close
+    ]
+
+    ;-----------------------------------
+    ; Private
+    ;-----------------------------------
+
+    part: method [which percent][
+        one: \parts\[which]!
+        one\dim (contains? [0.0 100.0] percent)? -> to :integer percent -> percent
+    ]
+]

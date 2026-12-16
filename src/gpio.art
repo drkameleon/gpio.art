@@ -24,6 +24,7 @@
 ;     wave.art        ...one that's on for just a part of the time
 ;     led.art         ...an LED, a buzzer, the board's own lights
 ;     button.art      ...a button
+;     rgbled.art      & what takes more than one: an LED of any color,
 ;     motor.art       ...a motor
 ;     servo.art       ...or just one, but a special one: a servo
 ;   gpio.art        ...and what puts it all together
@@ -54,6 +55,7 @@ export module [
     import ./"types/wave.art"
     import ./"types/led.art"
     import ./"types/button.art"
+    import ./"types/rgbled.art"
     import ./"types/motor.art"
     import ./"types/servo.art"
 
@@ -112,6 +114,24 @@ export module [
         ;; }
         [inverted chip]: @[(attr 'inverted) ?? false, attr 'chip]
         \watcher\keep to :buzzer [\board pin chip inverted false]
+    ]
+
+    rgbLed: method.public [red :integer green :integer blue :integer][
+        ;; description: « an LED of any color: `color`, `on`, `off` (it needs Linux's PWM on all three of its pins, for anything but the simplest colors)
+        ;; options: [
+        ;;      inverted: :logical « it's on when its pins are low (common anode)
+        ;; ]
+        ;; returns: :rgbLed
+        ;; example: {
+        ;;      lamp: rgbLed 17 22 27!
+        ;;      lamp\color #orange
+        ;; }
+        inverted: (attr 'inverted) ?? false
+        to :rgbLed [
+            \lightOn red null inverted false
+            \lightOn green null inverted false
+            \lightOn blue null inverted false
+        ]
     ]
 
     motor: method.public [ahead :integer back :integer][
