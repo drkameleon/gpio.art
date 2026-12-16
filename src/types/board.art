@@ -30,7 +30,7 @@ define :board [
     ; given pins, ours from now on - until they're closed
     ; (ways: what to set, before we ask for them)
     request: method [numbers path ways][
-        path: path ?? \header
+        path: (null? path)? -> \header -> path
         chip: \chipAt path
         loop numbers 'number -> \existing number path chip
 
@@ -63,7 +63,8 @@ define :board [
     ; & which comes first depends on the Pi
     header: method [][
         if null? \main [
-            paths: select map 0..9 'i -> ~"/dev/gpiochip|i|" 'path -> exists? path
+            ; (not with `exists?`: for that one, a device isn't a file)
+            paths: sort select list "/dev" 'path -> prefix? path "/dev/gpiochip"
             if empty? paths -> throw.as: gpioFailed "there are no GPIO pins here: is it a Raspberry Pi (or some other board with pins)?"
 
             named: select paths 'path -> prefix? \labelOf path "pinctrl-"
