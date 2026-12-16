@@ -1,0 +1,24 @@
+;===============================================
+; How fast are you? Wait for the light...
+; & press the button
+;
+; (an LED on pin 17, a button between
+; pin 27 & ground)
+;===============================================
+
+import 'gpio!
+
+light: led 17!
+knob: button 27!
+knob\pressed -> stop
+
+print "Wait for the light..."
+pause random 1000 4000
+
+light\on
+took: to :integer scalar convert benchmark.get [ watch ] 'ms
+light\off
+
+; (nothing gets lost, while we aren't watching: not even that)
+print (took < 50)? -> "Too early!"
+                   -> ~"|took| ms"

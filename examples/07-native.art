@@ -1,0 +1,20 @@
+;===============================================
+; libgpiod, as it is: every pin on
+; the header - & what it's doing
+;
+; (needs Arturo 0.11.1 - or newer)
+;===============================================
+
+import "gpio/native"!
+
+chip: gpiod\chipOpen "/dev/gpiochip0"
+about: gpiod\chipGetInfo chip
+print [gpiod\chipInfoGetLabel about "-" gpiod\chipInfoGetNumLines about "pins"]
+
+loop 0..27 'i [
+    line: gpiod\chipGetLineInfo chip i
+    output?: gpiod\lineDirection\output = gpiod\lineInfoGetDirection line
+    user: (gpiod\lineInfoGetConsumer line) ?? "nobody"
+
+    print [gpiod\lineInfoGetName line "-" (output?)? -> "output" -> "input" "- used by:" user]
+]

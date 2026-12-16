@@ -1,0 +1,33 @@
+;===============================================
+; Traffic lights: green, until
+; somebody wants to cross
+;
+; (LEDs on pins 17, 22 & 5, a button
+; between pin 27 & ground)
+;===============================================
+
+import 'gpio!
+
+red: led 17!
+yellow: led 22!
+green: led.lit 5!
+crossing: button 27!
+
+crossing\pressed [
+    print "Somebody's waiting..."
+    pause 1`s
+
+    green\off
+    yellow\on
+    pause 2`s
+
+    yellow\off
+    red\on
+    print "Go!"
+    pause 5`s
+
+    red\off
+    green\on
+]
+
+watch

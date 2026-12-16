@@ -1,0 +1,38 @@
+;===============================================
+; Say something, in Morse code - with
+; the board's own light
+;
+;   sudo arturo examples/02-morse.art "hello"
+;===============================================
+
+import 'gpio!
+
+letters: #[
+    a: ".-"     b: "-..."   c: "-.-."   d: "-.."    e: "."      f: "..-."   g: "--."
+    h: "...."   i: ".."     j: ".---"   k: "-.-"    l: ".-.."   m: "--"     n: "-."
+    o: "---"    p: ".--."   q: "--.-"   r: ".-."    s: "..."    t: "-"      u: "..-"
+    v: "...-"   w: ".--"    x: "-..-"   y: "-.--"   z: "--.."
+]
+
+message: (empty? arg)? -> "sos" -> join.with:" " arg
+dot: 150
+
+light: led 'ACT!
+
+loop split lower message 'letter [
+    unless key? letters letter [                ; (a space, say)
+        pause 4 * dot
+        continue
+    ]
+
+    print [letter letters\[letter]]
+    loop split letters\[letter] 'sign [
+        light\on
+        pause (sign = ".")? -> dot -> 3 * dot
+        light\off
+        pause dot
+    ]
+    pause 2 * dot
+]
+
+light\close

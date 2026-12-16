@@ -1,0 +1,20 @@
+;===============================================
+; A button that turns a light on & off
+; - & ends it all, if you keep it pressed
+;
+; (an LED on pin 17, a button between
+; pin 27 & ground)
+;===============================================
+
+import 'gpio!
+
+light: led 17!
+knob: button 27!
+
+knob\pressed -> light\toggle
+knob\held.for: 2`s -> stop
+
+print "Press it! (or hold it for 2 seconds, to stop)"
+watch
+
+light\off
