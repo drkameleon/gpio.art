@@ -1,0 +1,77 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/types/watcher.art
+;===============================================
+
+; Who keeps an eye on all the pins, while we `watch`: it
+; gives us the next thing to do - when there's one
+; (pins know nothing about it: so, they can come & go)
+
+define :watcher [
+    init: method [][
+        \pins: []                      ; (all of them - until they're closed)
+        \watching?: false
+        \stopped?: false
+        \limit: null                   ; (how long to watch, in milliseconds - or: null, forever)
+        \until: null                   ; ...& so, when to stop
+        \waiting: []                   ; (the actions that have to run, in order)
+        \action: []                    ; ...& the one whose turn it is
+    ]
+
+    string: method [][ "<watcher>" ]
+
+    keep: method [pin][
+        \pins: \pins ++ @[pin]
+        pin
+    ]
+
+    start: method [time][
+        if \watching? -> throw.as: gpioMisused "we're already watching: one `watch` at a time, please"
+        \watching?: true
+        \stopped?: false
+        \limit: time
+        \until: null
+        \waiting: []
+    ]
+
+    stop: method [][ \stopped?: true ]
+    finish: method [][ \watching?: false ]
+
+    ; wait for the next action: is there any?
+    ; (no - if it's been stopped, if time's up, or if there's
+    ; nothing left that could ever happen)
+    next?: method [board][
+        if and? null? \until not? null? \limit -> \until: \limit + board\now
+
+        while [and? not? \stopped? empty? \waiting][
+            if and? -> not? null? \until
+                    -> \until =< board\now -> return false
+
+            \pins: select \pins 'pin -> not? pin\closed?
+            busy: select \pins 'pin -> pin\busy?
+            if empty? busy -> return false
+
+            \waitFor board busy
+            loop busy 'pin -> \waiting: \waiting ++ pin\news
+        ]
+        if \stopped? -> return false
+
+        \action: first \waiting
+        \waiting: drop \waiting
+        true
+    ]
+
+    ; until something happens to any of given pins - or it's time for something
+    waitFor: method [board pins][
+        times: select (map pins 'pin -> pin\due) ++ \until 'time -> not? null? time
+        time: (empty? times)? -> null -> max @[0 (min times) - board\now]
+        board\sleep (map select pins 'pin -> pin\listening? 'pin -> pin\file) time
+    ]
+]
