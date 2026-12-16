@@ -1,0 +1,191 @@
+;===============================================
+; Every word, on pins that aren't really there:
+; Linux has a driver that pretends - & lets us
+; be the one who presses the buttons
+;
+;   sudo modprobe gpio-mockup gpio_mockup_ranges=-1,8
+;   sudo arturo tests/check.art
+;===============================================
+
+import 'gpio!
+
+check: function [what :string ok :logical][
+    unless ok -> panic.unstyled ~"✘ |what|"
+    print ~"✔ |what|"
+]
+
+; is it an error - & that one?
+fails?: function [kind :errorKind action :block][
+    err: try [ do action ]
+    and? -> error? err
+         -> err\kind = kind
+]
+
+;---------------------------
+; The pretend chip
+;---------------------------
+
+mockups: "/sys/kernel/debug/gpio-mockup"
+unless exists? mockups ->
+    panic.unstyled "no pretend pins here: sudo modprobe gpio-mockup gpio_mockup_ranges=-1,8"
+
+name: last split.path first list mockups
+chip: "/dev/" ++ name
+
+; from outside: what's on given pin - & set it
+; (a bit of time too: for Linux to notice, & for no bouncing)
+outside: function [number][ strip read ~"|mockups|/|name|/|number|" ]
+put: function [number value][
+    write to :string value ~"|mockups|/|name|/|number|"
+    pause 40
+]
+
+;---------------------------
+; LEDs
+;---------------------------
+
+light: led.chip: chip 0!
+check "led: off, at first" and? not? light\on? "0" = outside 0
+light\on
+check "led: on" and? light\on? "1" = outside 0
+light\toggle
+check "led: toggle" and? not? light\on? "0" = outside 0
+check "led: as a string" "<led 0: off>" = to :string light
+
+lit: led.lit.chip: chip 1!
+check "led.lit: on, from the start" and? lit\on? "1" = outside 1
+
+upside: led.inverted.chip: chip 2!
+upside\on
+check "led.inverted: on is low" and? upside\on? "0" = outside 2
+
+light\blink.times: 3 20
+watch
+check "blink.times: it ends - & so does `watch`" not? light\on?
+
+light\blink 10
+watchFor 95
+light\on
+watchFor 50
+check "on: not blinking anymore" light\on?
+
+;---------------------------
+; Buzzers
+;---------------------------
+
+alarm: buzzer.chip: chip 3!
+alarm\beep.times: 2 10
+watch
+check "buzzer: beep" not? alarm\on?
+check "buzzer: as a string" "<buzzer 3: off>" = to :string alarm
+
+;---------------------------
+; Buttons
+;---------------------------
+
+knob: button.chip: chip 4!
+put 4 1
+check "button: not pressed" not? knob\pressed?
+put 4 0
+check "button: pressed, when it's low" knob\pressed?
+check "button: as a string" "<button 4: pressed>" = to :string knob
+put 4 1
+
+seen: []
+knob\pressed [ 'seen ++ 'down ]
+knob\released [ 'seen ++ 'up ]
+watchFor 30
+seen: []
+
+put 4 0
+put 4 1
+put 4 0
+put 4 1
+watchFor 50
+check "button: pressed & released, in order" seen = ['down 'up 'down 'up]
+
+seen: []
+knob\held.for: 100 [ 'seen ++ 'held ]
+put 4 0
+watchFor 50
+check "button: not held long enough, yet" seen = ['down]
+watchFor 120
+check "button: held" seen = ['down 'held]
+put 4 1
+watchFor 50
+check "button: ...just once" seen = ['down 'held 'up]
+
+seen: []
+put 4 0
+put 4 1
+watchFor 200
+check "button: let go too soon" seen = ['down 'up]
+
+other: button.down.chip: chip 5!
+put 5 0
+check "button.down: not pressed" not? other\pressed?
+put 5 1
+check "button.down: pressed, when it's high" other\pressed?
+
+other\released [ stop ]
+put 5 0
+watch
+check "stop: it stops" true
+
+;---------------------------
+; Pins
+;---------------------------
+
+relay: pin.output.chip: chip 6!
+check "pin.output: low, at first" not? relay\high?
+relay\high
+check "pin.output: high" and? relay\high? "1" = outside 6
+relay\toggle
+check "pin.output: toggle" not? relay\high?
+check "pin: as a string" "<pin 6: low>" = to :string relay
+
+door: pin.chip: chip 7!
+put 7 0
+check "pin: low" not? door\high?
+
+ups: 0
+downs: 0
+door\rises [ ups: ups + 1 ]
+door\falls [ downs: downs + 1 ]
+watchFor 20
+ups: 0
+downs: 0
+put 7 1
+check "pin: high" door\high?
+put 7 0
+put 7 1
+watchFor 20
+check ~"pin: rises & falls (|ups| & |downs|)" and? ups = 2 downs = 1
+
+;---------------------------
+; When something goes wrong
+;---------------------------
+
+check "in use already: an error" fails? gpioBusy [ led.chip: chip 0 ]
+check "no such pin: an error" fails? gpioMisused [ led.chip: chip 99 ]
+check "no such chip: an error" fails? gpioFailed [ led.chip: "/dev/nothing" 0 ]
+check "no such light: an error" fails? gpioMisused [ led 'nothing ]
+check "blinking, every 0 ms: an error" fails? gpioMisused [ light\blink 0 ]
+
+light\close
+light\close
+check "close: twice is fine" "<led 0: closed>" = to :string light
+check "closed: an error" fails? gpioMisused [ light\on ]
+light: led.chip: chip 0!
+check "closed: somebody else can have it" not? light\on?
+
+; (what's wrong in an action, is wrong for `watch`, too
+; - & after that, we can watch again)
+other\pressed [ throw "oops" ]
+put 5 1
+err: try [ watch ]
+check "an error in an action: it's ours" and? error? err err\message = "oops"
+watchFor 10
+check "...& we can still watch" true
+
+print "\nEverything's fine!"

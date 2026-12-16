@@ -1,0 +1,15 @@
+;===============================================
+; Where libgpiod *isn't* installed: a proper
+; error, right away - that says what to do
+;
+;   arturo tests/missing.art
+;===============================================
+
+err: try [ import 'gpio ]
+
+unless and? error? err
+            err\kind = gpioMissing ->
+    panic.unstyled ~"✘ expected a gpioMissing error, got: |err|"
+
+print "✔ libgpiod missing: a proper error, that says what to do\n"
+print err\message
