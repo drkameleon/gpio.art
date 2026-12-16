@@ -80,8 +80,8 @@ check "button: as a string" "<button 4: pressed>" = to :string knob
 put 4 1
 
 seen: []
-knob\pressed [ 'seen ++ 'down ]
-knob\released [ 'seen ++ 'up ]
+on knob\pressed [ 'seen ++ 'down ]
+on knob\released [ 'seen ++ 'up ]
 watchFor 30
 seen: []
 
@@ -93,7 +93,7 @@ watchFor 50
 check "button: pressed & released, in order" seen = ['down 'up 'down 'up]
 
 seen: []
-knob\held.for: 100 [ 'seen ++ 'held ]
+on knob\held 100 [ 'seen ++ 'held ]
 put 4 0
 watchFor 50
 check "button: not held long enough, yet" seen = ['down]
@@ -115,7 +115,7 @@ check "button.down: not pressed" not? other\pressed?
 put 5 1
 check "button.down: pressed, when it's high" other\pressed?
 
-other\released [ stop ]
+on other\released [ stop ]
 put 5 0
 watch
 check "stop: it stops" true
@@ -138,8 +138,8 @@ check "pin: low" not? door\high?
 
 ups: 0
 downs: 0
-door\rises [ ups: ups + 1 ]
-door\falls [ downs: downs + 1 ]
+on door\rises [ ups: ups + 1 ]
+on door\falls [ downs: downs + 1 ]
 watchFor 20
 ups: 0
 downs: 0
@@ -158,8 +158,8 @@ put 8 1
 put 9 1
 knob2: dial.chip: chip 8 9!
 turns: []
-knob2\clockwise [ 'turns ++ 'right ]
-knob2\counterclockwise [ 'turns ++ 'left ]
+on knob2\clockwise [ 'turns ++ 'right ]
+on knob2\counterclockwise [ 'turns ++ 'left ]
 
 turn: function [first second][
     put first 0
@@ -223,13 +223,67 @@ check "closed: an error" fails? gpioMisused [ light\on ]
 light: led.chip: chip 0!
 check "closed: somebody else can have it" not? light\on?
 
-; (what's wrong in an action, is wrong for `watch`, too
-; - & after that, we can watch again)
-other\pressed [ throw "oops" ]
+; (an error in a handler gets shown, as with any other
+; event - & we go on watching)
+on other\pressed [ throw "this one's on purpose" ]
+on other\pressed [ seen: ['after] ]
 put 5 1
-err: try [ watch ]
-check "an error in an action: it's ours" and? error? err err\message = "oops"
-watchFor 10
-check "...& we can still watch" true
+watchFor 50
+check "an error in a handler: we go on" seen = ['after]
+put 5 0
+
+;---------------------------
+; Events
+;---------------------------
+
+seen: []
+on.once knob\pressed [ 'seen ++ 'once ]
+off knob\released
+put 4 0
+put 4 1
+put 4 0
+put 4 1
+watchFor 50
+check "on.once & off" seen = ['down 'once 'down]
+
+seen: []
+on knob\held 50 [ 'seen ++ 'short ]
+on knob\held 150 [ 'seen ++ 'long ]
+off knob\held 100
+put 4 0
+watchFor 100
+check "held: the short one" seen = ['down 'short]
+watchFor 120
+check "held: & the long one" seen = ['down 'short 'long]
+put 4 1
+
+; (one that isn't ours)
+hello: event 'hello
+on hello [ 'seen ++ 'hello ]
+seen: []
+emit hello
+watchFor 30
+check "other events: while we watch, too" seen = ['hello]
+
+; (a handler that takes its time: the next one has to wait)
+seen: []
+off knob\pressed
+on knob\pressed [ 'seen ++ 'start  pause 60  'seen ++ 'end ]
+put 4 0
+put 4 1
+put 4 0
+put 4 1
+watchFor 300
+check "one at a time" seen = ['start 'end 'start 'end]
+
+; (a pin that's been closed & opened again is a new one)
+seen: []
+knob\close
+knob: button.chip: chip 4!
+on knob\pressed [ 'seen ++ 'new ]
+put 4 0
+put 4 1
+watchFor 50
+check "closed & opened again: no old handlers" seen = ['new]
 
 print "\nEverything's fine!"
