@@ -1,0 +1,208 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file tools/bindings.art
+;===============================================
+
+; Writes src/native/gpiod.art - libgpiod, all of it,
+; as it is - from libgpiod's own header
+;
+; usage:
+;   arturo tools/bindings.art <gpiod.h>
+
+if 1 <> size arg [
+    print "usage: arturo tools/bindings.art <gpiod.h>"
+    exit
+]
+
+header: read first arg
+
+;---------------------------
+; Naming
+;---------------------------
+
+; (C's numbers - & what they are, here)
+numbers: #[
+    "void": ":nothing"          "bool": ":logical"
+    "int": ":cint"              "unsigned int": ":cuint"
+    "unsigned long": ":culong"  "size_t": ":csize"
+    "int64_t": ":i64"           "uint64_t": ":u64"
+]
+
+; what's ours to free - & the function that does it
+; (if it isn't just `gpiod_<that>_free`)
+freedBy: #[
+    "gpiod_chip": "gpiod_chip_close"
+    "gpiod_line_request": "gpiod_line_request_release"
+]
+
+; (...these two still belong to whatever they came from)
+borrowed: ["gpiod_info_event_get_line_info" "gpiod_edge_event_buffer_get_event"]
+
+; line_settings_new -> lineSettingsNew
+camel: function [name][
+    parts: split.by:"_" lower name
+    (first parts) ++ join map drop parts 'part -> capitalize part
+]
+
+; gpiod_chip_open -> chipOpen
+named: function [name][ camel replace name {/^gpiod_/} "" ]
+
+;---------------------------
+; Reading
+;---------------------------
+
+squeezed: function [text][ strip replace text {/\s+/} " " ]
+
+; "struct gpiod_chip *chip" -> its type (without the stars), how many stars & its name
+pieces: function [text][
+    [kind name]: first match.capture.once text {/^(.*?)(\w+)$/}
+    stars: size match kind {/\*/}
+    @[squeezed replace kind "*" "", stars, name]
+]
+
+; (an enum is just a number, for C)
+numberFor: function [kind][
+    (prefix? kind "enum ")? -> ":cint" -> numbers\[kind]
+]
+
+paramFrom: function [text][
+    [kind stars name]: pieces text
+    constant?: prefix? kind "const "
+    kind: replace kind {/^const /} ""
+    label: camel name
+
+    when [
+        zero? stars -> ~"|label| |numberFor kind|"
+        and? constant? kind = "char" -> ~"|label| :string"
+        constant? -> ~"|label| [|numberFor kind|]"
+        any -> ~"|label| :pointer"
+    ]
+]
+
+resultFrom: function [kind stars][
+    if zero? stars -> return numberFor kind
+    (kind = "const char")? -> ":string" -> ":pointer"
+]
+
+functionFrom: function [text][
+    [start rest]: first match.capture.once text {/^(.*?)\((.*)\)$/}
+    [kind stars name]: pieces start
+
+    params: (rest = "void")? -> [] -> map split.by:"," rest 'param -> paramFrom squeezed param
+    result: resultFrom kind stars
+
+    ; (freed on its own, once nobody needs it)
+    freeing: ""
+    if and? result = ":pointer" not? contains? borrowed name [
+        thing: replace kind "struct " ""
+        freeing: ".free: '" ++ ((key? freedBy thing)? -> freedBy\[thing] -> thing ++ "_free")
+    ]
+    params: join.with:" " params
+    #[
+        symbol: name
+        name: (named name) ++ ":"
+        text: ~"foreign|freeing| '|name| [|params|] |result|"
+    ]
+]
+
+; the part of their names all of them start with, word by word
+common: function [names][
+    words: map names 'name -> split.by:"_" name
+    shared: 0
+    while [every? words 'one -> and? shared < dec size one one\[shared] = words\0\[shared]] -> inc 'shared
+    shared
+]
+
+enumFrom: function [text][
+    [name inside]: first match.capture.once text {/^enum (\w+) \{(.*)\}$/}
+    members: select map split.by:"," inside 'one -> squeezed one 'one -> not? empty? one
+    names: map members 'one -> first split.by:" = " one
+    shared: common names
+
+    value: neg 1
+    written: map.with:'i members 'one [
+        parts: split.by:" = " one
+        value: (2 = size parts)? -> to :integer last parts -> value + 1
+        label: camel join.with:"_" drop.times: shared split.by:"_" names\[i]
+        label ++ ": " ++ replace to :string value "-" "neg "
+    ]
+    written: join.with:" " written
+    #[
+        name: (named name) ++ ":"
+        text: ~"#[|written|]"
+    ]
+]
+
+;---------------------------
+; Writing
+;---------------------------
+
+aligned: function [rows][
+    wide: max map rows 'row -> size row\name
+    join.with:"\n" map rows 'row -> ~"|pad.right row\name wide| |row\text|"
+]
+
+; its functions, in the header's own groups
+; (`@defgroup chips GPIO chips`)
+groups: drop split.by:"@defgroup " header
+sections: map groups 'group [
+    title: join.with:" " drop split.words first split.lines group
+    code: replace group {/^[\s\S]*?\*\//} ""
+    code: replace code {/\/\*[\s\S]*?\*\//} ""
+    code: replace code {/(?m)^#.*$/} ""
+    code: squeezed replace code {/\/\*[\s\S]*$/} ""
+
+    statements: select map split.by:";" code 'one -> squeezed one 'one -> not? empty? one
+    enums: map select statements 'one -> match? one {/^enum \w+ \{/} 'one -> enumFrom one
+    functions: map select statements 'one [
+        and? -> contains? one "("
+             -> not? match? one {/^(enum|struct) \w+ ?\{/}
+    ] 'one -> functionFrom one
+
+    #[title: title enums: enums functions: functions]
+]
+
+; (what frees things: not here - that's `release`)
+everything: flatten.once map sections 'section -> section\functions
+freeing: unique map select everything 'one -> contains? one\text ".free: " 'one ->
+    first match.capture.once one\text {/\.free: '(\w+)/}
+
+print {
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/native/gpiod.art
+;===============================================
+
+; libgpiod, as it is - all of it: every function in gpiod.h,
+; with the same name & the same arguments - in the same order -
+; as there (just in camelCase): written by tools/bindings.art
+; (so, don't edit it - run that again)
+;
+; (whatever we get from it, is freed on its own when it's no longer
+; used - or right away, with `release`: so, these aren't here)
+}
+loop split.every: 2 freeing 'some -> print ";   " ++ join.with:", " some
+print "\nimport.library \"gpiod\""
+
+loop sections 'section [
+    functions: select section\functions 'one -> not? contains? freeing one\symbol
+    if and? empty? section\enums empty? functions -> continue
+    print ~"\n;---------------------------\n; |section\title|\n;---------------------------\n"
+    unless empty? section\enums -> print aligned section\enums
+    unless or? empty? section\enums empty? functions -> print ""
+    unless empty? functions -> print aligned functions
+]
