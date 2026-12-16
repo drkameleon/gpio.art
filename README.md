@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-     <i>GPIO pins for Arturo: LEDs, buttons, buzzers & more,<br>on your Raspberry Pi!</i>
+     <i>GPIO pins for Arturo: LEDs, buttons, motors, servos,<br>sensors & more, on your Raspberry Pi!</i>
      <br><br>
      <img src="https://img.shields.io/github/license/drkameleon/gpio.art?style=for-the-badge">
     <a href="https://github.com/arturo-lang/arturo" style="text-decoration: none; display: inline-block;"><img src="https://img.shields.io/badge/language-Arturo-6A156B.svg?style=for-the-badge" alt="Language"/></a>
@@ -20,6 +20,9 @@
    - [Lights](#lights)
    - [Buttons](#buttons)
    - [Watching](#watching)
+   - [Dimming things](#dimming-things)
+   - [Moving things](#moving-things)
+   - [Knobs & distances](#knobs--distances)
    - [Anything else](#anything-else)
    - [Letting go](#letting-go)
    - [libgpiod, as it is](#libgpiod-as-it-is)
@@ -27,8 +30,13 @@
 * [Examples](#examples)
 * [Reference](#reference)
    - [led](#led)
+   - [rgbLed](#rgbled)
    - [buzzer](#buzzer)
+   - [motor](#motor)
+   - [servo](#servo)
    - [button](#button)
+   - [dial](#dial)
+   - [sonar](#sonar)
    - [pin](#pin)
    - [watch](#watch)
    - [watchFor](#watchfor)
@@ -42,7 +50,7 @@
 
 ### What does this package do?
 
-It lets you control whatever is connected to the pins of your Raspberry Pi: turn a light on, find out when somebody presses a button, make some noise.
+It lets you control whatever is connected to the pins of your Raspberry Pi: turn a light on, find out when somebody presses a button, move a servo, measure how far things are.
 
 All of it, with [libgpiod](https://libgpiod.readthedocs.io) - Linux's own library for that - doing the hard work underneath. And all of it, in a way that feels like Arturo.
 
@@ -140,9 +148,81 @@ And for a limited time: `watchFor 10`s`.
 
 Nothing gets lost in the meantime: if somebody presses a button while your program is busy with something else, Linux remembers (the last few times) - and you'll find out, as soon as you `watch`.
 
+#### Dimming things
+
+On its own, a pin is either on or off. For anything in between, Linux can turn it on & off so fast that nobody notices (that's called "PWM"). It's really precise, & it goes on by itself - but it has to be told which pins to do that for:
+
+```sh
+sudo dtoverlay pwm-gpio gpio=18         # until the next reboot
+```
+
+...or, for good, with a line in `/boot/firmware/config.txt`: `dtoverlay=pwm-gpio,gpio=18`
+
+And then:
+
+```arturo
+light: led 18!
+light\dim 30                    ; 30%
+light\pulse 3`s                 ; slowly on, slowly off...
+watch
+```
+
+If you forget, the error will tell you. ;-)
+
+With three of those pins, & an LED that has three in one, you can have any color:
+
+```arturo
+lamp: rgbLed 17 22 18!
+lamp\color #orange
+```
+
+#### Moving things
+
+A servo goes to a given angle - & stays there (that one needs PWM too, always):
+
+```arturo
+arm: servo 18!
+arm\turn 45
+```
+
+A motor just goes round & round. It can't be connected to your Pi directly: it'd need way too much power. So, there has to be a driver in between (L298N, L293D, DRV8833...) - with one pin for each way:
+
+```arturo
+wheel: motor 23 24!
+wheel\forward
+pause 2`s
+wheel\halt
+
+wheel\go 40                     ; not that fast (with PWM)
+wheel\go neg 40                 ; ...& the other way round
+```
+
+#### Knobs & distances
+
+One of those knobs that turn & turn (a "rotary encoder"):
+
+```arturo
+volume: 5
+
+knob: dial 5 6!
+knob\clockwise [ volume: volume + 1 ]
+knob\counterclockwise [ volume: volume - 1 ]
+watch
+```
+
+And a sensor that measures how far things are, with sound (HC-SR04):
+
+```arturo
+eyes: sonar 23 24!
+print eyes\distance             ; 34.2 cm
+```
+
+> [!WARNING]
+> An HC-SR04 answers with 5V - & your Pi's pins can only take 3.3V: so, there have to be two resistors between its echo pin & yours (a "voltage divider").
+
 #### Anything else
 
-A relay, a door sensor, something with a pin that's high or low: `pin`, as it is.
+A relay, a door or motion sensor, something with a pin that's high or low: `pin`, as it is.
 
 ```arturo
 relay: pin.output 5!
@@ -188,7 +268,7 @@ Every error is one of these - and they're all there, as soon as you `import 'gpi
 |---|---|
 | `gpioMissing` | libgpiod is not installed - or it's older than version 2 |
 | `gpioBusy` | somebody else is using that pin |
-| `gpioFailed` | Linux said no: e.g. your user is not in the `gpio` group |
+| `gpioFailed` | Linux said no: e.g. your user is not in the `gpio` group, or there's no PWM for that pin |
 | `gpioMisused` | a pin that doesn't exist, or one that's been closed |
 
 ```arturo
@@ -210,7 +290,11 @@ They're all in [`examples`](examples):
 | `04-button.art` | a button that turns a light on & off | an LED, a button |
 | `05-traffic-lights.art` | green, until somebody wants to cross | 3 LEDs, a button |
 | `06-reaction.art` | how fast are you? | an LED, a button |
-| `07-native.art` | every pin on the header, with nothing but libgpiod | nothing |
+| `07-native.art` | every pin on the header, with nothing but libgpiod | nothing (but Arturo 0.11.1) |
+| `08-breathing.art` | a light that breathes | an LED, PWM |
+| `09-servo.art` | a servo, looking around | a servo, PWM |
+| `10-volume.art` | a volume knob | a rotary encoder |
+| `11-parking.art` | the closer you get, the faster it beeps | an HC-SR04, a buzzer |
 
 (with each LED: a resistor, around 330 ohm)
 
@@ -236,7 +320,31 @@ An LED on given pin - or, with a name, one of the board's own (e.g. `'ACT`).
 | `light\toggle` | turn it off if it's on, or on if it's off |
 | `light\on?` | is it on? |
 | `light\blink 500` | so long on, so long off, again and again (in milliseconds - or e.g. `` 2`s ``)<br>`.times: 3` - & stop after that many times |
+| `light\dim 30` | turn it on, but not all the way: from 0 (off) to 100 (on) - [with PWM](#dimming-things) |
+| `` light\pulse 3`s `` | slowly on & slowly off, again and again: each time, for so long - with PWM<br>`.times: 3` - & stop after that many times |
 | `light\close` | let go of it |
+
+(the board's own lights can't be dimmed)
+
+#### rgbLed
+
+An LED of any color, on given pins - with PWM on all three of them, for anything but the simplest colors.
+
+<pre>
+<b>rgbLed</b> <ins>red</ins> <i>:integer</i>
+       <ins>green</ins> <i>:integer</i>
+       <ins>blue</ins> <i>:integer</i>
+</pre>
+
+| Option | Type | Description |
+|---|---|---|
+| `.inverted` | *:logical* | it's on when its pins are low ("common anode") |
+
+| And then | |
+|---|---|
+| `lamp\color #orange` | turn it on, in given color |
+| `lamp\on`, `lamp\off` | turn it on (white) - or off |
+| `lamp\close` | let go of its pins |
 
 #### buzzer
 
@@ -251,6 +359,41 @@ Same as an `led` (without `.lit`) - plus:
 | | |
 |---|---|
 | `alarm\beep 200` | beep once, for so long<br>`.times: 3` - or that many times |
+
+#### motor
+
+A motor, behind a driver with a pin for each way.
+
+<pre>
+<b>motor</b> <ins>ahead</ins> <i>:integer</i>
+      <ins>back</ins> <i>:integer</i>
+</pre>
+
+| And then | |
+|---|---|
+| `wheel\forward`, `wheel\backward` | go, as fast as it can |
+| `wheel\go 40` | go at given speed: from 100 (forward) to -100 (backward) - with PWM on both pins |
+| `wheel\halt` | stop |
+| `wheel\close` | stop & let go of its pins |
+
+#### servo
+
+A servo on given pin - with PWM.
+
+<pre>
+<b>servo</b> <ins>pin</ins> <i>:integer</i>
+</pre>
+
+| Option | Type | Description |
+|---|---|---|
+| `.narrow` | *:integer*, *:floating* | what it takes for 0 degrees, in milliseconds (default: 1 - if it doesn't get there, try 0.5) |
+| `.wide` | *:integer*, *:floating* | ...& for 180 (default: 2 - or try 2.5) |
+
+| And then | |
+|---|---|
+| `arm\turn 45` | turn it to given angle: from 0 to 180 degrees |
+| `arm\relax` | let it loose: it won't try to stay where it is anymore |
+| `arm\close` | let go of it |
 
 #### button
 
@@ -273,6 +416,42 @@ A button between given pin & ground.
 | `knob\released [...]` | run given block, whenever it's released |
 | `knob\held [...]` | run given block, whenever it's been pressed for a while<br>`` .for: 3`s `` - for how long (default: one second) |
 | `knob\close` | let go of it |
+
+#### dial
+
+A knob that turns, for as long as you like - on given pins (usually called CLK & DT).
+
+<pre>
+<b>dial</b> <ins>one</ins> <i>:integer</i>
+     <ins>other</ins> <i>:integer</i>
+</pre>
+
+| Option | Type | Description |
+|---|---|---|
+| `.chip` | *:string* | it's on that chip (default: the one with the header's pins) |
+
+| And then | |
+|---|---|
+| `knob\clockwise [...]`, `knob\counterclockwise [...]` | run given block, at every step (it's the other way round? Swap its pins!) |
+| `knob\close` | let go of it |
+
+#### sonar
+
+Something that measures how far things are, with sound - on given pins.
+
+<pre>
+<b>sonar</b> <ins>trigger</ins> <i>:integer</i>
+      <ins>echo</ins> <i>:integer</i>
+</pre>
+
+| Option | Type | Description |
+|---|---|---|
+| `.chip` | *:string* | it's on that chip (default: the one with the header's pins) |
+
+| And then | |
+|---|---|
+| `eyes\distance` | how far is whatever's in front of it? A *:quantity*, in cm - or `null`, if there's nothing up to 4 meters away |
+| `eyes\close` | let go of its pins |
 
 #### pin
 
@@ -327,9 +506,17 @@ Stop watching.
 No wires needed: Linux has a driver that pretends to be a chip full of pins.
 
 ```sh
-arturo tests/install.art
-sudo modprobe gpio-mockup gpio_mockup_ranges=-1,8
-sudo HOME=$HOME arturo tests/check.art
+sudo arturo tests/install.art
+sudo sh tests/pretend.sh
+
+sudo arturo tests/check.art         # every word
+sudo arturo tests/examples.art      # every example, with somebody pressing the buttons
+```
+
+And on a real Raspberry Pi, there's also what only Linux's PWM can do - measured, on the pins themselves:
+
+```sh
+sudo arturo tests/pi.art
 ```
 
 <hr/>
