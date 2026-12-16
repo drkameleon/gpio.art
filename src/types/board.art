@@ -1,0 +1,135 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/types/board.art
+;===============================================
+
+; What's behind every pin: the chip it's on, & everything
+; that goes through C
+
+define :board [
+    init: method [gpiod system][
+        \gpiod: gpiod
+        \system: system
+        \chips: #[]                    ; (those we've opened: by path)
+        \main: null                    ; (the one with the header: we don't know yet)
+    ]
+
+    string: method [][ "<board>" ]
+
+    ;-----------------------------------
+    ; Opening pins
+    ;-----------------------------------
+
+    ; given pin, ours from now on - until it's closed
+    ; (ways: what to set, before we ask for it)
+    request: method [number path ways][
+        path: path ?? \header
+        chip: \chipAt path
+        \existing number path chip
+
+        settings: \gpiod\lineSettingsNew
+        loop ways [way value] ->
+            discard array [ call \gpiod\[way] @[settings value] ]     ; (some give nothing back)
+
+        lines: \gpiod\lineConfigNew
+        discard \gpiod\lineConfigAddLineSettings lines @[number] 1 settings
+
+        about: \gpiod\requestConfigNew
+        \gpiod\requestConfigSetConsumer about "arturo"
+
+        line: \gpiod\chipRequestLines chip about lines
+        if null? line -> \refused number chip \errorCode
+        line
+    ]
+
+    ; (the same chip, for all of its pins)
+    chipAt: method [path][
+        unless key? \chips path [
+            chip: \gpiod\chipOpen path
+            if null? chip -> throw.as: gpioFailed ~"couldn't open |path|: |\reason \errorCode|"
+            \chips\[path]: chip
+        ]
+        \chips\[path]
+    ]
+
+    ; the chip our pins are on: there may be more than one,
+    ; & which comes first depends on the Pi
+    header: method [][
+        if null? \main [
+            paths: select map 0..9 'i -> ~"/dev/gpiochip|i|" 'path -> exists? path
+            if empty? paths -> throw.as: gpioFailed "there are no GPIO pins here: is it a Raspberry Pi (or some other board with pins)?"
+
+            named: select paths 'path -> prefix? \labelOf path "pinctrl-"
+            \main: first (empty? named)? -> paths -> named
+        ]
+        \main
+    ]
+
+    labelOf: method [path][
+        about: \gpiod\chipGetInfo \chipAt path
+        \gpiod\chipInfoGetLabel about
+    ]
+
+    ; is there such a pin? (On a Pi, there are some more of them, after
+    ; the header's: its SD card, for one - & these are better left alone)
+    existing: method [number path chip][
+        about: \gpiod\chipGetInfo chip
+        count: \gpiod\chipInfoGetNumLines about
+        if and? path = \main prefix? \gpiod\chipInfoGetLabel about "pinctrl-" -> count: 28
+
+        unless between? number 0 count-1 ->
+            throw.as: gpioMisused ~"there's no pin |number|: they go from 0 to |count-1| (that's the number after `GPIO` - not where it is on the header)"
+    ]
+
+    refused: method [number chip code][
+        if code = 16 [                                  ; (EBUSY)
+            about: \gpiod\chipGetLineInfo chip number
+            owner: (null? about)? -> null -> \gpiod\lineInfoGetConsumer about
+            ; (a name from somebody else's program: not for `~`)
+            by: (null? owner)? -> "" -> " (by: " ++ owner ++ ")"
+            throw.as: gpioBusy ~"pin |number| is already in use" ++ by ++ ": if it's one of yours, `close` it first"
+        ]
+        throw.as: gpioFailed ~"couldn't open pin |number|: |\reason code|"
+    ]
+
+    ; C says *if* it failed: for the reason, we have to ask
+    ; right away - before anyone calls something else
+    errorCode: method [][ to :i32 \system\errorAt ]
+
+    reason: method [code][
+        text: lower \system\errorText code
+        (code = 13)? -> text ++ " - is your user in the `gpio` group?"      ; (EACCES)
+                     -> text
+    ]
+
+    ;-----------------------------------
+    ; Time
+    ;-----------------------------------
+
+    ; (milliseconds, since who knows when)
+    now: method [][
+        time: to :moment [0 0]
+        discard \system\readClock 1 'time              ; (CLOCK_MONOTONIC)
+        (time\seconds * 1000) + time\nanoseconds / 1000000
+    ]
+
+    ; how long: in milliseconds - or with a unit (e.g. 2`s)
+    span: method [time][
+        (quantity? time)? -> to :integer scalar convert time 'ms
+                          -> time
+    ]
+
+    ; until there's something to read in any of given files
+    ; - or time's up (in milliseconds - or: null, never)
+    sleep: method [files time][
+        waited: map files 'file -> @[file 1 0]          ; (POLLIN)
+        discard \system\poll waited size waited time ?? neg 1
+    ]
+]
