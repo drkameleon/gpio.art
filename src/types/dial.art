@@ -32,7 +32,6 @@ define :dial is :inputPin [
             lineSettingsSetEdgeDetection: board\gpiod\lineEdge\both
             lineSettingsSetActiveLow: true
             lineSettingsSetBias: board\gpiod\lineBias\pullUp
-            lineSettingsSetDebouncePeriodUs: 1000
         ]
         \now: [0 0]                              ; (which ones are low: 1)
         \moved: 0                               ; (since the last step: a quarter of it at a time)
