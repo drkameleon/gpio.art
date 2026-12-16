@@ -15,7 +15,7 @@ green: led.lit 5!
 crossing: button 27!
 ticker: buzzer 4!
 
-crossing\pressed [
+on crossing\pressed [
     print "Somebody's waiting..."
     pause 1`s
 

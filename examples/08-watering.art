@@ -20,6 +20,6 @@ water: function [][
 ]!
 
 if soil\high? -> water
-soil\rises -> water
+on soil\rises -> water
 
 watch

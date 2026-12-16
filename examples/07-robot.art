@@ -17,6 +17,13 @@ right: motor 25 8!
 eyes: sonar 20 21!
 stopper: button 27!
 
+; (or they'd go on, even after we're done: pins stay the way we leave them)
+rest: function [][
+    left\close
+    right\close
+]!
+on CtrlC -> rest
+
 while [not? stopper\pressed?][
     far: eyes\distance
 
@@ -37,6 +44,4 @@ while [not? stopper\pressed?][
     pause 100
 ]
 
-; (or they'd go on, even after we're done)
-left\close
-right\close
+rest
