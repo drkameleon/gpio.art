@@ -1,13 +1,12 @@
 ;===============================================
-; Every word, on pins that aren't really there:
-; Linux has a driver that pretends - & lets us
-; be the one who presses the buttons
+; Every word, on pins that aren't really there
 ;
-;   sudo modprobe gpio-mockup gpio_mockup_ranges=-1,8
+;   sudo sh tests/pretend.sh
 ;   sudo arturo tests/check.art
 ;===============================================
 
 import 'gpio!
+import ./"pretend.art"!
 
 check: function [what :string ok :logical][
     unless ok -> panic.unstyled ~"✘ |what|"
@@ -21,22 +20,11 @@ fails?: function [kind :errorKind action :block][
          -> err\kind = kind
 ]
 
-;---------------------------
-; The pretend chip
-;---------------------------
+if null? chip -> panic.unstyled "no pretend pins here: sudo sh tests/pretend.sh"
 
-mockups: "/sys/kernel/debug/gpio-mockup"
-unless exists? mockups ->
-    panic.unstyled "no pretend pins here: sudo modprobe gpio-mockup gpio_mockup_ranges=-1,8"
-
-name: last split.path first list mockups
-chip: "/dev/" ++ name
-
-; from outside: what's on given pin - & set it
-; (a bit of time too: for Linux to notice, & for no bouncing)
-outside: function [number][ strip read ~"|mockups|/|name|/|number|" ]
-put: function [number value][
-    write to :string value ~"|mockups|/|name|/|number|"
+; (a bit of time too: for Linux to notice - & for no bouncing)
+put: function [number way][
+    discard execute pulling number way
     pause 40
 ]
 
@@ -201,7 +189,9 @@ eyes: sonar.chip: chip 10 11!
 
 ; (the echo: a moment after we ask - & then, for given milliseconds)
 echo: function [time][
-    execute.async ~"sleep 0.02; echo 1 > |mockups|/|name|/11; sleep |time // 1000|; echo 0 > |mockups|/|name|/11"
+    up: pulling 11 1
+    down: pulling 11 0
+    execute.async ~"sleep 0.02; |up|; sleep |time // 1000|; |down|"
 ]
 discard echo 10
 far: eyes\distance

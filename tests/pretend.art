@@ -1,0 +1,30 @@
+;===============================================
+; The pins that aren't really there
+; (pretend.sh makes them): which chip
+; they're on - & how to press things
+;===============================================
+
+; (gpio-sim: e.g. /sys/devices/platform/gpio-sim.0/gpiochip1/sim_gpio4/pull
+; gpio-mockup: e.g. /sys/kernel/debug/gpio-mockup/gpiochip1/4)
+mockups: "/sys/kernel/debug/gpio-mockup"
+sims: select list "/sys/devices/platform" 'one -> contains? one "gpio-sim."
+sim?: not? empty? sims
+
+inside: when [
+    sim?            -> first select list first sims 'one -> contains? one "/gpiochip"
+    exists? mockups -> first list mockups
+    any             -> null
+]
+chip: (null? inside)? -> null -> "/dev/" ++ last split.path inside
+
+; what's on given pin, seen from outside: "0" - or "1"
+outside: function [number][
+    strip read (sim?)? -> ~"|inside|/sim_gpio|number|/value"
+                       -> ~"|inside|/|number|"
+]
+
+; the command that pulls given pin up (1) - or down (0)
+pulling: function [number way][
+    (sim?)? -> "echo " ++ ((zero? way)? -> "pull-down" -> "pull-up") ++ ~" > |inside|/sim_gpio|number|/pull"
+            -> ~"echo |way| > |inside|/|number|"
+]
