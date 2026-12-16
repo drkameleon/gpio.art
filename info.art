@@ -1,0 +1,4 @@
+entry: {src/gpio}
+requires: [>= 0.11.0]
+needs: [ffi]
+provides: #[native: {src/native/entry}]

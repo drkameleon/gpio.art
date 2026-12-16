@@ -1,0 +1,185 @@
+;===============================================
+; Gpio.art
+;
+; GPIO pins
+; for Arturo
+;
+; MIT License
+; (c) 2026 Yanis Zafirópulos
+;-----------------------------------------------
+; @file src/gpio.art
+;===============================================
+
+; (needs: libgpiod, version 2 - https://libgpiod.readthedocs.io)
+;
+;   native/         C's side
+;     gpiod.art       libgpiod, as it is - all of it
+;                     (written by tools/bindings.art)
+;     entry.art       ...& just that: `import "gpio/native"!`
+;     system.art      the few things we need from Linux itself
+;   types/          ours
+;     board.art       what's behind every pin: its chip, & whatever goes through C
+;     watcher.art     ...& who keeps an eye on all of them
+;     pin.art         a pin: one we set - or one we read
+;     led.art         ...an LED, a buzzer, the board's own lights
+;     button.art      ...& a button
+;   gpio.art        ...and what puts it all together
+
+gpioMissing:    to :errorKind "GPIO Library Missing"
+gpioBusy:       to :errorKind "GPIO Pin Busy"
+gpioFailed:     to :errorKind "GPIO Failed"
+gpioMisused:    to :errorKind "GPIO Misused"
+
+export module [
+    ;---------------------------
+    ; Private
+    ;---------------------------
+
+    ; (a C library is the one thing we'd better find right away
+    ; - & that goes for its version, too: 1.x has none of these)
+    if throws? [import.library "gpiod", foreign 'gpiod_line_config_new [] :pointer] ->
+        throw.as: gpioMissing {
+            libgpiod isn't installed - or it's older than version 2:
+                Raspberry Pi OS, Debian (13 or newer):      sudo apt install gpiod
+                others:                                     your distribution's package (e.g. libgpiod)
+
+            (it talks to Linux: so, there's none for macOS or Windows)
+        }
+
+    import ./"types/board.art"
+    import ./"types/watcher.art"
+    import ./"types/led.art"
+    import ./"types/button.art"
+
+    board: to :board [
+        import.lean ./"native/gpiod.art"
+        import.lean ./"native/system.art"
+    ]
+    watcher: to :watcher []
+
+    ; (only set *after* the block has run)
+    failure: null
+
+    ;---------------------------
+    ; Public
+    ;---------------------------
+
+    led: method.public [pin :integer :literal][
+        ;; description: « an LED on given pin: `on`, `off`, `toggle`, `blink`... (or, with a name, one of the board's own: e.g. 'ACT)
+        ;; options: [
+        ;;      lit: :logical « on, from the start
+        ;;      inverted: :logical « it's on when the pin is low
+        ;;      chip: :string « it's on that chip (default: the one with the header's pins)
+        ;; ]
+        ;; returns: :led
+        ;; example: {
+        ;;      light: led 17!
+        ;;      light\on
+        ;;      pause 1`s
+        ;;      light\off
+        ;; }
+        [lit? inverted? path]: @[(attr 'lit) ?? false, (attr 'inverted) ?? false, attr 'chip]
+        if literal? pin -> return \watcher\keep to :ownLight [\board pin lit?]
+        \watcher\keep to :led [\board pin path inverted? lit?]
+    ]
+
+    buzzer: method.public [pin :integer][
+        ;; description: « a buzzer on given pin - one that beeps on its own, as soon as it's on: `on`, `off`, `beep`...
+        ;; options: [
+        ;;      inverted: :logical « it's on when the pin is low
+        ;;      chip: :string « it's on that chip (default: the one with the header's pins)
+        ;; ]
+        ;; returns: :buzzer
+        ;; example: {
+        ;;      alarm: buzzer 22!
+        ;;      alarm\beep.times: 3 200
+        ;;      watch
+        ;; }
+        [inverted? path]: @[(attr 'inverted) ?? false, attr 'chip]
+        \watcher\keep to :buzzer [\board pin path inverted? false]
+    ]
+
+    button: method.public [pin :integer][
+        ;; description: « a button between given pin & ground: `pressed?` - & what to do when it's `pressed`, `released` or `held`
+        ;; options: [
+        ;;      down: :logical « it's between the pin & 3.3V, instead
+        ;;      bounce: :integer :quantity « ignore anything shorter than that, in milliseconds: no button is perfect (default: 10)
+        ;;      chip: :string « it's on that chip (default: the one with the header's pins)
+        ;; ]
+        ;; returns: :button
+        ;; example: {
+        ;;      knob: button 27!
+        ;;      knob\pressed -> print "hello!"
+        ;;      watch
+        ;; }
+        [down? bounce path]: @[(attr 'down) ?? false, (attr 'bounce) ?? 10, attr 'chip]
+        \watcher\keep to :button [\board pin path (down?)? -> 'pullDown -> 'pullUp bounce]
+    ]
+
+    pin: method.public [number :integer][
+        ;; description: « given pin, as it is - for anything else: to read it (is it `high?` - & what to do when it `rises` or `falls`), or - with .output - to set it: `high`, `low`, `toggle`
+        ;; options: [
+        ;;      output: :logical « we set it
+        ;;      high: :logical « along with .output: high, from the start
+        ;;      up: :logical « high, unless something says otherwise (with a pull-up resistor)
+        ;;      down: :logical « low, unless something says otherwise (with a pull-down resistor)
+        ;;      bounce: :integer :quantity « ignore anything shorter than that, in milliseconds (default: 0)
+        ;;      chip: :string « it's on that chip (default: the one with the header's pins)
+        ;; ]
+        ;; returns: :readPin :writtenPin
+        ;; example: {
+        ;;      relay: pin.output 5!
+        ;;      relay\high
+        ;;
+        ;;      door: pin.up 6!
+        ;;      print door\high?
+        ;; }
+        options: attrs
+        path: (key? options 'chip)? -> options\chip -> null
+        if key? options 'output ->
+            return \watcher\keep to :writtenPin [\board number path false key? options 'high]
+
+        pull: when [
+            key? options 'up -> 'pullUp
+            key? options 'down -> 'pullDown
+            any -> 'asIs
+        ]
+        \watcher\keep to :readPin [\board number path false pull (key? options 'bounce)? -> options\bounce -> 0]
+    ]
+
+    watch: method.public.inline [][
+        ;; description: « keep an eye on every pin, & do what there is to do - until there's a `stop`, or nothing left that could happen
+        ;; example: {
+        ;;      light: led 17!
+        ;;      knob: button 27!
+        ;;
+        ;;      knob\pressed -> light\toggle
+        ;;      watch
+        ;; }
+        \watcher\start null
+        \failure: try [ while [\watcher\next? \board] [ discard array \watcher\action ] ]
+        \watcher\finish
+        if error? \failure -> throw \failure
+    ]
+
+    watchFor: method.public.inline [_time :integer :quantity][
+        ;; description: « same as `watch` - but not for longer than given time (in milliseconds - or e.g. 10`s)
+        ;; example: {
+        ;;      light: led 17!
+        ;;      light\blink 500
+        ;;      watchFor 10`s
+        ;; }
+        \watcher\start \board\span _time
+        \failure: try [ while [\watcher\next? \board] [ discard array \watcher\action ] ]
+        \watcher\finish
+        if error? \failure -> throw \failure
+    ]
+
+    stop: method.public [][
+        ;; description: « stop watching
+        ;; example: {
+        ;;      knob\held -> stop
+        ;; }
+        \watcher\stop
+    ]
+]
